@@ -471,11 +471,13 @@ fun CoverScreenPreview(
                             } else Modifier
                         )
                 ) {
+                    val battFontFamily = resolveFontFamily(config.batteryFont, config.customFontPath)
                     BatteryIndicatorView(
                         battery = battery,
                         style = config.batteryStyle,
                         color = Color(config.batteryColor),
                         fontSizeSp = (config.batterySizeSp * scaleFactor * 1.1f).coerceIn(8f, 18f),
+                        fontFamily = battFontFamily,
                         scaleFactor = scaleFactor
                     )
                 }
@@ -489,6 +491,7 @@ fun CoverScreenPreview(
                     sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
                     opacity = config.button1Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
+                    holdToOpen = config.shortcutHoldToOpen,
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(1) },
                     onHint = { onShortcutHint?.invoke(1) }
@@ -501,6 +504,7 @@ fun CoverScreenPreview(
                     sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
                     opacity = config.button2Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
+                    holdToOpen = config.shortcutHoldToOpen,
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(2) },
                     onHint = { onShortcutHint?.invoke(2) }
@@ -741,6 +745,7 @@ private fun BatteryIndicatorView(
     style: BatteryStyle,
     color: Color,
     fontSizeSp: Float,
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
     scaleFactor: Float
 ) {
     val label = if (battery.isCharging) "${battery.level}% ⚡" else "${battery.level}%"
@@ -754,7 +759,7 @@ private fun BatteryIndicatorView(
                     modifier = Modifier.size((15f * scaleFactor * 1.3f).coerceIn(10f, 18f).dp)
                 )
                 Spacer(Modifier.width(3.dp))
-                Text(label, color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
             }
         }
         BatteryStyle.HORIZONTAL_BAR -> {
@@ -773,7 +778,7 @@ private fun BatteryIndicatorView(
                             .background(color)
                     )
                 }
-                Text(label, color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         BatteryStyle.CAPSULE -> {
@@ -784,7 +789,7 @@ private fun BatteryIndicatorView(
                     .border(1.dp, color.copy(alpha = 0.7f), CircleShape)
                     .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
-                Text(label, color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
             }
         }
         BatteryStyle.SEGMENTED -> {
@@ -799,7 +804,7 @@ private fun BatteryIndicatorView(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                Text(label, color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
             }
         }
         BatteryStyle.CHIP, BatteryStyle.RING -> {
@@ -810,7 +815,7 @@ private fun BatteryIndicatorView(
                     .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
-                Text(label, color = color, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -823,6 +828,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     sizeDp: Float,
     opacity: Float,
     dragThresholdPx: Float,
+    holdToOpen: Boolean,
     interactive: Boolean,
     onLaunch: () -> Unit,
     onHint: () -> Unit
@@ -865,14 +871,22 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
             .then(
                 if (interactive) {
                     Modifier
-                        .pointerInput(dragThresholdPx) {
-                            detectTapGestures {
-                                onHint()
-                                scope.launch {
-                                    nudgeScale.animateTo(1.18f, tween(90))
-                                    nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
-                                }
-                            }
+                        .pointerInput(dragThresholdPx, holdToOpen) {
+                            detectTapGestures(
+                                onTap = {
+                                    onHint()
+                                    scope.launch {
+                                        nudgeScale.animateTo(1.18f, tween(90))
+                                        nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
+                                    }
+                                },
+                                onLongPress = if (holdToOpen) {
+                                    {
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        onLaunch()
+                                    }
+                                } else null
+                            )
                         }
                         .pointerInput(dragThresholdPx) {
                             detectDragGestures(

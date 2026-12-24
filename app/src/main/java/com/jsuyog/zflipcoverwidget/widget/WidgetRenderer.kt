@@ -48,19 +48,19 @@ object WidgetRenderer {
         context: Context,
         config: WidgetConfig,
         battery: BatteryState,
-        widthPx: Int = 440,
-        heightPx: Int = 420
+        widthPx: Int = 900,
+        heightPx: Int = 866
     ): Bitmap {
-        val w = widthPx.coerceIn(280, 480)
-        val h = heightPx.coerceIn(260, 460)
+        val w = widthPx.coerceIn(360, 1080)
+        val h = heightPx.coerceIn(340, 1040)
         val scale = w / 748f
 
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         // 1. Background Layer (live raw photo with exact transforms OR default dusk wallpaper)
         val rawBg = if (config.hasCustomBackground) {
-            StorageHelper.loadRawBackground(context) ?: StorageHelper.loadFlattenedBackground(context, 640)
+            StorageHelper.loadRawBackground(context) ?: StorageHelper.loadFlattenedBackground(context, 960)
         } else null
 
         if (rawBg != null) {
@@ -116,16 +116,17 @@ object WidgetRenderer {
                 val tf = resolveTypeface(config.timeFont, config.customFontPath)
                 val neon = config.theme == CoverTheme.NEON
                 val textColor = applyAlpha(config.timeColor.toInt(), config.timeOpacity)
-                val fontSizePx = (config.timeSizeSp * scale * 2.65f).coerceIn(28f, h * 0.34f)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                val fontSizePx = (config.timeSizeSp * scale * 2.65f).coerceIn(40f, h * 0.34f)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     color = textColor
                     textSize = fontSizePx
                     typeface = tf
                     textAlign = Paint.Align.CENTER
+                    isLinearText = true
                     if (neon) {
-                        setShadowLayer(18f * scale, 0f, 0f, textColor)
+                        setShadowLayer(20f * scale, 0f, 0f, textColor)
                     } else {
-                        setShadowLayer(10f * scale, 0f, 3f * scale, Color.argb(150, 0, 0, 0))
+                        setShadowLayer(12f * scale, 0f, 3f * scale, Color.argb(145, 0, 0, 0))
                     }
                 }
                 val fm = paint.fontMetrics
@@ -156,21 +157,23 @@ object WidgetRenderer {
             val dx = cx + config.dateOffsetX * halfW
             val dy = cy + config.dateOffsetY * halfH
             val tf = resolveTypeface(config.dateFont, config.customFontPath)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = applyAlpha(config.dateColor.toInt(), config.dateOpacity)
-                textSize = (config.dateSizeSp * scale * 2.4f).coerceIn(13f, 38f)
+                textSize = (config.dateSizeSp * scale * 2.4f).coerceIn(18f, 64f)
                 typeface = tf
                 textAlign = Paint.Align.CENTER
-                setShadowLayer(6f * scale, 0f, 1.5f * scale, Color.argb(160, 0, 0, 0))
+                isLinearText = true
+                setShadowLayer(8f * scale, 0f, 2f * scale, Color.argb(150, 0, 0, 0))
             }
             val fm = paint.fontMetrics
             canvas.drawText(dateText, dx, dy - (fm.ascent + fm.descent) / 2f, paint)
         }
 
-        // 4. Battery Element
+        // 4. Battery Element (honors config.batteryFont!)
         if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
             val bx = cx + config.batteryOffsetX * halfW
             val by = cy + config.batteryOffsetY * halfH
+            val battTf = resolveTypeface(config.batteryFont, config.customFontPath)
             drawBatteryIndicator(
                 canvas = canvas,
                 cx = bx,
@@ -178,32 +181,35 @@ object WidgetRenderer {
                 battery = battery,
                 style = config.batteryStyle,
                 color = applyAlpha(config.batteryColor.toInt(), config.batteryOpacity),
-                textSizePx = (config.batterySizeSp * scale * 2.3f).coerceIn(12f, 28f),
+                textSizePx = (config.batterySizeSp * scale * 2.3f).coerceIn(16f, 52f),
+                typeface = battTf,
                 scale = scale
             )
         }
 
-        // 5. Floating Shortcut Button Visual Badges
+        // 5. Floating Shortcut Button Visual Badges (exact white vector icons!)
         if (config.button1Enabled) {
             drawShortcutBadge(
+                context = context,
                 canvas = canvas,
                 w = w.toFloat(),
                 h = h.toFloat(),
                 corner = config.button1Corner,
                 icon = config.button1Icon,
-                sizePx = (config.button1SizeDp * scale * 2.1f).coerceIn(30f, 66f),
+                sizePx = (config.button1SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button1Opacity,
                 scale = scale
             )
         }
         if (config.button2Enabled) {
             drawShortcutBadge(
+                context = context,
                 canvas = canvas,
                 w = w.toFloat(),
                 h = h.toFloat(),
                 corner = config.button2Corner,
                 icon = config.button2Icon,
-                sizePx = (config.button2SizeDp * scale * 2.1f).coerceIn(30f, 66f),
+                sizePx = (config.button2SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button2Opacity,
                 scale = scale
             )
@@ -468,14 +474,16 @@ object WidgetRenderer {
         style: BatteryStyle,
         color: Int,
         textSizePx: Float,
+        typeface: Typeface,
         scale: Float
     ) {
         val label = if (battery.isCharging) "${battery.level}% ⚡" else "${battery.level}%"
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             this.color = color
             this.textSize = textSizePx
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(4f * scale, 0f, 1f, Color.argb(150, 0, 0, 0))
+            this.typeface = typeface
+            isLinearText = true
+            setShadowLayer(6f * scale, 0f, 1.5f * scale, Color.argb(150, 0, 0, 0))
         }
         val fm = textPaint.fontMetrics
         val baseline = cy - (fm.ascent + fm.descent) / 2f
@@ -552,6 +560,7 @@ object WidgetRenderer {
     }
 
     private fun drawShortcutBadge(
+        context: Context,
         canvas: Canvas,
         w: Float,
         h: Float,
@@ -571,27 +580,33 @@ object WidgetRenderer {
         })
         canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2f * scale
-            color = applyAlpha(Color.WHITE, opacity * 0.65f)
+            strokeWidth = 2.5f * scale
+            color = applyAlpha(Color.WHITE, opacity * 0.72f)
         })
 
-        val symbol = when (icon) {
-            ShortcutIconType.CAMERA -> "📷"
-            ShortcutIconType.MUSIC -> "♪"
-            ShortcutIconType.FLASHLIGHT -> "⚡"
-            ShortcutIconType.PHONE -> "☎"
-            ShortcutIconType.MESSAGES -> "💬"
-            ShortcutIconType.MAPS -> "⌖"
-            ShortcutIconType.CALENDAR -> "▦"
-            else -> "★"
+        val resId = when (icon) {
+            ShortcutIconType.CAMERA -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_camera
+            ShortcutIconType.MUSIC -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_music
+            ShortcutIconType.FLASHLIGHT -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_flashlight
+            ShortcutIconType.PHONE -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_phone
+            ShortcutIconType.MESSAGES -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_messages
+            ShortcutIconType.MAPS -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_maps
+            ShortcutIconType.CALENDAR -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_calendar
+            else -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_star
         }
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = applyAlpha(Color.WHITE, opacity)
-            textSize = sizePx * 0.44f
-            textAlign = Paint.Align.CENTER
+        val drawable = androidx.core.content.ContextCompat.getDrawable(context, resId)?.mutate()
+        if (drawable != null) {
+            drawable.setTint(Color.WHITE)
+            drawable.alpha = (opacity.coerceIn(0f, 1f) * 255).toInt()
+            val halfIcon = (sizePx * 0.25f).toInt()
+            drawable.setBounds(
+                (cx - halfIcon).toInt(),
+                (cy - halfIcon).toInt(),
+                (cx + halfIcon).toInt(),
+                (cy + halfIcon).toInt()
+            )
+            drawable.draw(canvas)
         }
-        val fm = tp.fontMetrics
-        canvas.drawText(symbol, cx, cy - (fm.ascent + fm.descent) / 2f, tp)
     }
 
     private fun resolveTypeface(option: ClockFontOption, customFontPath: String?): Typeface {

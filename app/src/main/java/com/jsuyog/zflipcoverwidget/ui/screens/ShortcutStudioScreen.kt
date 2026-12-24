@@ -176,14 +176,21 @@ fun ShortcutStudioScreen(
                     }
 
                     else -> {
-                        Text("Drag Interaction", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Trigger Mode", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
+                        SettingToggleRow(
+                            title = "Hold to Open Floating App",
+                            subtitle = "Press & hold a floating shortcut to launch it (in addition to drag inward)",
+                            checked = config.shortcutHoldToOpen,
+                            onCheckedChange = { on -> onUpdate { it.copy(shortcutHoldToOpen = on) } }
+                        )
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            "Prevents pocket launches: dragging starts only on the button, grows & vibrates at threshold, and springs back if released early.",
+                            "Drag inward past the threshold to launch (grows & vibrates when ready). Tap only nudges as a hint to prevent pocket launches.",
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         LabeledSlider(
                             label = "Drag Threshold",
                             valueText = "${config.dragThresholdDp.roundToInt()}dp",

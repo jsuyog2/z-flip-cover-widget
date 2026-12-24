@@ -155,6 +155,7 @@ data class WidgetConfig(
     val button2Opacity: Float = 0.92f,
 
     val dragThresholdDp: Float = 52f,
+    val shortcutHoldToOpen: Boolean = false,
 
     // Gestures
     val singleTapAction: GestureAction = GestureAction.ALARM,

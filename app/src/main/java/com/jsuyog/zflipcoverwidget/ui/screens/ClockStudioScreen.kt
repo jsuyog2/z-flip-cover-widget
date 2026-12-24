@@ -212,23 +212,51 @@ fun ClockStudioScreen(
                     }
 
                     1 -> {
-                        // Date Tab
+                        // Date Tab (with font selector!)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ClockFontOption.entries.forEach { font ->
+                                val active = config.dateFont == font
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) AccentViolet else SurfaceElevated)
+                                        .clickable {
+                                            if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
+                                                fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*"))
+                                            } else {
+                                                onUpdate { it.copy(dateFont = font) }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
+                                            config.customFontName
+                                        } else font.displayName,
+                                        color = if (active) Color.White else TextPrimary,
+                                        fontSize = 11.5.sp
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         LabeledSlider("Size", "${config.dateSizeSp.roundToInt()}px", config.dateSizeSp, 10f..28f) { v ->
                             onUpdate { it.copy(dateSizeSp = v) }
                         }
                         LabeledSlider("Opacity", "${(config.dateOpacity * 100).roundToInt()}%", config.dateOpacity, 0.2f..1f) { v ->
                             onUpdate { it.copy(dateOpacity = v) }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text("Color", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         ColorPalettePicker(config.dateColor) { hex ->
                             onUpdate { it.copy(dateColor = hex) }
                         }
                     }
 
                     2 -> {
-                        // Battery Tab
+                        // Battery Tab (with style + font selector!)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -243,6 +271,36 @@ fun ClockStudioScreen(
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Text(style.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ClockFontOption.entries.forEach { font ->
+                                val active = config.batteryFont == font
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) AccentViolet else SurfaceElevated)
+                                        .clickable {
+                                            if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
+                                                fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*"))
+                                            } else {
+                                                onUpdate { it.copy(batteryFont = font) }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
+                                            config.customFontName
+                                        } else font.displayName,
+                                        color = if (active) Color.White else TextPrimary,
+                                        fontSize = 11.5.sp
+                                    )
                                 }
                             }
                         }

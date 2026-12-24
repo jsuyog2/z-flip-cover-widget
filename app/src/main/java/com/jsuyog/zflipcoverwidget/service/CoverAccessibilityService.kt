@@ -237,10 +237,16 @@ class CoverAccessibilityService : AccessibilityService() {
         }
         root.addView(bgView)
 
-        // Independently positioned Time, Date, and Battery elements matching Clock Studio offsets
-        val customTf = if (config.timeFont == ClockFontOption.CUSTOM && !config.customFontPath.isNullOrBlank()) {
-            runCatching { Typeface.createFromFile(config.customFontPath) }.getOrNull()
-        } else null
+        fun resolveTf(option: ClockFontOption): Typeface? = when (option) {
+            ClockFontOption.SYSTEM -> null
+            ClockFontOption.SANS_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            ClockFontOption.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            ClockFontOption.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            ClockFontOption.ROUNDED_BOLD -> Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            ClockFontOption.CUSTOM -> if (!config.customFontPath.isNullOrBlank()) {
+                runCatching { Typeface.createFromFile(config.customFontPath) }.getOrNull()
+            } else null
+        }
 
         val dm = ctx.resources.displayMetrics
         val halfW = dm.widthPixels * 0.45f
@@ -253,7 +259,7 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.timeColor.toInt())
                 alpha = config.timeOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.timeSizeSp)
-                if (customTf != null) typeface = customTf
+                resolveTf(config.timeFont)?.let { typeface = it }
                 translationX = config.timeOffsetX * halfW
                 translationY = config.timeOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -275,6 +281,7 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.dateColor.toInt())
                 alpha = config.dateOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.dateSizeSp)
+                resolveTf(config.dateFont)?.let { typeface = it }
                 translationX = config.dateOffsetX * halfW
                 translationY = config.dateOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -295,6 +302,7 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.batteryColor.toInt())
                 alpha = config.batteryOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.batterySizeSp)
+                resolveTf(config.batteryFont)?.let { typeface = it }
                 translationX = config.batteryOffsetX * halfW
                 translationY = config.batteryOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -354,20 +362,22 @@ class CoverAccessibilityService : AccessibilityService() {
         val marginPx = dp(ctx, 20)
         val thresholdPx = dp(ctx, thresholdDp.toInt()).toFloat()
 
-        val button = TextView(ctx).apply {
-            text = when (iconType) {
-                ShortcutIconType.CAMERA -> "📷"
-                ShortcutIconType.MUSIC -> "♪"
-                ShortcutIconType.FLASHLIGHT -> "⚡"
-                ShortcutIconType.PHONE -> "☎"
-                ShortcutIconType.MESSAGES -> "💬"
-                ShortcutIconType.MAPS -> "⌖"
-                ShortcutIconType.CALENDAR -> "▦"
-                else -> "★"
-            }
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        val resId = when (iconType) {
+            ShortcutIconType.CAMERA -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_camera
+            ShortcutIconType.MUSIC -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_music
+            ShortcutIconType.FLASHLIGHT -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_flashlight
+            ShortcutIconType.PHONE -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_phone
+            ShortcutIconType.MESSAGES -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_messages
+            ShortcutIconType.MAPS -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_maps
+            ShortcutIconType.CALENDAR -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_calendar
+            else -> com.jsuyog.zflipcoverwidget.R.drawable.ic_sc_star
+        }
+        val iconPad = dp(ctx, (sizeDp * 0.24f).toInt())
+        val button = ImageView(ctx).apply {
+            setImageResource(resId)
+            setColorFilter(Color.WHITE)
+            setPadding(iconPad, iconPad, iconPad, iconPad)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             alpha = opacity
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -387,6 +397,23 @@ class CoverAccessibilityService : AccessibilityService() {
         var downX = 0f
         var downY = 0f
         var triggeredHaptic = false
+        var launchedByHold = false
+        val holdRunnable = Runnable {
+            if (!launchedByHold) {
+                launchedByHold = true
+                val vib = ctx.getSystemService(Vibrator::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vib?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
+                }
+                if (packageName.isNotBlank()) {
+                    CoverActionExecutor.launchApp(ctx, packageName, displayId)
+                } else if (iconType == ShortcutIconType.FLASHLIGHT) {
+                    CoverActionExecutor.toggleFlashlight(ctx)
+                } else {
+                    CoverActionExecutor.openCamera(ctx, displayId)
+                }
+            }
+        }
 
         button.setOnTouchListener { v, event ->
             when (event.actionMasked) {
@@ -394,14 +421,21 @@ class CoverAccessibilityService : AccessibilityService() {
                     downX = event.rawX
                     downY = event.rawY
                     triggeredHaptic = false
+                    launchedByHold = false
+                    if (currentConfig.shortcutHoldToOpen) {
+                        mainHandler.postDelayed(holdRunnable, 480L)
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
+                    val dist = hypot(dx, dy)
+                    if (dist > dp(ctx, 12)) {
+                        mainHandler.removeCallbacks(holdRunnable)
+                    }
                     v.translationX = dx
                     v.translationY = dy
-                    val dist = hypot(dx, dy)
                     val reached = dist >= thresholdPx
                     if (reached && !triggeredHaptic) {
                         triggeredHaptic = true
@@ -417,21 +451,23 @@ class CoverAccessibilityService : AccessibilityService() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val dx = event.rawX - downX
-                    val dy = event.rawY - downY
-                    val dist = hypot(dx, dy)
-                    if (dist < dp(ctx, 10)) {
-                        // Tap nudge hint prevents pocket launches
-                        v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(80).withEndAction {
-                            v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                        }.start()
-                    } else if (dist >= thresholdPx) {
-                        if (packageName.isNotBlank()) {
-                            CoverActionExecutor.launchApp(ctx, packageName, displayId)
-                        } else if (iconType == ShortcutIconType.CAMERA) {
-                            CoverActionExecutor.openCamera(ctx, displayId)
-                        } else if (iconType == ShortcutIconType.FLASHLIGHT) {
-                            CoverActionExecutor.toggleFlashlight(ctx)
+                    mainHandler.removeCallbacks(holdRunnable)
+                    if (!launchedByHold) {
+                        val dx = event.rawX - downX
+                        val dy = event.rawY - downY
+                        val dist = hypot(dx, dy)
+                        if (dist < dp(ctx, 10)) {
+                            v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(80).withEndAction {
+                                v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                            }.start()
+                        } else if (dist >= thresholdPx) {
+                            if (packageName.isNotBlank()) {
+                                CoverActionExecutor.launchApp(ctx, packageName, displayId)
+                            } else if (iconType == ShortcutIconType.CAMERA) {
+                                CoverActionExecutor.openCamera(ctx, displayId)
+                            } else if (iconType == ShortcutIconType.FLASHLIGHT) {
+                                CoverActionExecutor.toggleFlashlight(ctx)
+                            }
                         }
                     }
                     v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(180).start()

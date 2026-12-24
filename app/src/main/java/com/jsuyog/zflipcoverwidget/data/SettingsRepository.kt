@@ -85,6 +85,7 @@ class SettingsRepository(private val context: Context) {
         val BTN2_OPACITY = floatPreferencesKey("btn2_opacity")
 
         val DRAG_THRESHOLD = floatPreferencesKey("drag_threshold")
+        val SHORTCUT_HOLD_TO_OPEN = booleanPreferencesKey("shortcut_hold_to_open")
 
         val SINGLE_TAP = stringPreferencesKey("single_tap")
         val SINGLE_TAP_PKG = stringPreferencesKey("single_tap_pkg")
@@ -164,6 +165,7 @@ class SettingsRepository(private val context: Context) {
             button2Opacity = p[Keys.BTN2_OPACITY] ?: 0.92f,
 
             dragThresholdDp = p[Keys.DRAG_THRESHOLD] ?: 52f,
+            shortcutHoldToOpen = p[Keys.SHORTCUT_HOLD_TO_OPEN] ?: false,
 
             singleTapAction = enumOrDefault(p[Keys.SINGLE_TAP], GestureAction.ALARM),
             singleTapAppPackage = p[Keys.SINGLE_TAP_PKG] ?: "",
@@ -244,6 +246,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BTN2_OPACITY] = c.button2Opacity
 
             p[Keys.DRAG_THRESHOLD] = c.dragThresholdDp
+            p[Keys.SHORTCUT_HOLD_TO_OPEN] = c.shortcutHoldToOpen
 
             p[Keys.SINGLE_TAP] = c.singleTapAction.name
             p[Keys.SINGLE_TAP_PKG] = c.singleTapAppPackage

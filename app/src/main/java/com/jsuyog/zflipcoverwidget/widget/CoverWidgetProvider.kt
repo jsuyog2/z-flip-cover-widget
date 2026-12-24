@@ -7,21 +7,28 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.widget.RemoteViews
+import androidx.core.content.FileProvider
 import com.jsuyog.zflipcoverwidget.R
 import com.jsuyog.zflipcoverwidget.ZFlipCoverApp
 import com.jsuyog.zflipcoverwidget.data.BatteryState
+import com.jsuyog.zflipcoverwidget.data.ButtonCorner
 import com.jsuyog.zflipcoverwidget.data.GestureAction
+import com.jsuyog.zflipcoverwidget.data.ShortcutIconType
 import com.jsuyog.zflipcoverwidget.data.WidgetConfig
 import com.jsuyog.zflipcoverwidget.service.BatteryMonitor
 import com.jsuyog.zflipcoverwidget.service.CoverAccessibilityService
 import com.jsuyog.zflipcoverwidget.service.CoverActionExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
 
 class CoverWidgetProvider : AppWidgetProvider() {
@@ -57,18 +64,45 @@ class CoverWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        val appCtx = context.applicationContext
         when (intent.action) {
             ACTION_REFRESH_WIDGET, ACTION_MINUTE_TICK -> {
-                updateAllWidgets(context)
-                scheduleNextMinuteTick(context)
+                updateAllWidgets(appCtx)
+                scheduleNextMinuteTick(appCtx)
             }
-            ACTION_WIDGET_TAP -> {
-                handleWidgetTap(context.applicationContext)
-            }
+            ACTION_WIDGET_BG_TAP -> handleBackgroundTap(appCtx)
+            ACTION_WIDGET_CLOCK_TAP -> handleClockTap(appCtx)
+            ACTION_WIDGET_SHORTCUT_1 -> launchShortcut(appCtx, 1)
+            ACTION_WIDGET_SHORTCUT_2 -> launchShortcut(appCtx, 2)
         }
     }
 
-    private fun handleWidgetTap(context: Context) {
+    private fun handleClockTap(context: Context) {
+        val config = readConfig(context)
+        if (config.showTime || config.showDate) {
+            executeWidgetAction(context, config.singleTapAction, config.singleTapAppPackage)
+        }
+    }
+
+    private fun launchShortcut(context: Context, slot: Int) {
+        val config = readConfig(context)
+        val pkg = if (slot == 1) config.button1Package else config.button2Package
+        val icon = if (slot == 1) config.button1Icon else config.button2Icon
+        if (pkg.isNotBlank()) {
+            CoverActionExecutor.launchApp(context, pkg)
+        } else if (icon == ShortcutIconType.CAMERA) {
+            CoverActionExecutor.openCamera(context)
+        } else if (icon == ShortcutIconType.FLASHLIGHT) {
+            CoverActionExecutor.toggleFlashlight(context)
+        } else {
+            CoverActionExecutor.openCamera(context)
+        }
+    }
+
+    /**
+     * Background taps ONLY trigger Double Tap or Triple Tap — single tap does NOTHING!
+     */
+    private fun handleBackgroundTap(context: Context) {
         val prefs = context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val lastMs = prefs.getLong(KEY_LAST_TAP_MS, 0L)
@@ -81,36 +115,35 @@ class CoverWidgetProvider : AppWidgetProvider() {
             .apply()
 
         val config = readConfig(context)
-        val pendingRunnable = Runnable {
-            val currentCount = prefs.getInt(KEY_TAP_COUNT, 0)
-            prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
-            when (currentCount) {
-                1 -> {
-                    if (config.showTime || config.showDate) {
-                        executeWidgetAction(context, config.singleTapAction, config.singleTapAppPackage)
-                    }
-                }
-                2 -> executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
-                else -> if (currentCount >= 3) {
-                    executeWidgetAction(context, config.tripleTapAction, config.tripleTapAppPackage)
-                }
-            }
-        }
-
         scheduledTapRunnable?.let { mainHandler.removeCallbacks(it) }
-        scheduledTapRunnable = pendingRunnable
 
         if (newCount >= 3) {
             prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
             scheduledTapRunnable = null
             executeWidgetAction(context, config.tripleTapAction, config.tripleTapAppPackage)
-        } else if (newCount == 2 && config.tripleTapAction == GestureAction.NONE) {
-            prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
-            scheduledTapRunnable = null
-            executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
+        } else if (newCount == 2) {
+            if (config.tripleTapAction == GestureAction.NONE) {
+                prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
+                scheduledTapRunnable = null
+                executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
+            } else {
+                val r = Runnable {
+                    val count = prefs.getInt(KEY_TAP_COUNT, 0)
+                    prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
+                    if (count == 2) {
+                        executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
+                    }
+                }
+                scheduledTapRunnable = r
+                mainHandler.postDelayed(r, TRIPLE_TAP_WAIT_MS)
+            }
         } else {
-            val delayMs = if (newCount == 1) SINGLE_TAP_WAIT_MS else TRIPLE_TAP_WAIT_MS
-            mainHandler.postDelayed(pendingRunnable, delayMs)
+            // Single tap on background: reset after multi-tap window, DO NOT open any app!
+            val r = Runnable {
+                prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
+            }
+            scheduledTapRunnable = r
+            mainHandler.postDelayed(r, MULTI_TAP_WINDOW_MS + 40L)
         }
     }
 
@@ -132,33 +165,120 @@ class CoverWidgetProvider : AppWidgetProvider() {
         val battery = runCatching { BatteryMonitor.readCurrent(context) }
             .getOrDefault(BatteryState(100, false))
 
-        val rendered = runCatching {
-            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = 440, heightPx = 420)
+        // Render CRISP high-res 900x866 ARGB_8888 PNG served via FileProvider (zero Binder limit!)
+        val hdBitmap = runCatching {
+            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = 900, heightPx = 866)
         }.getOrNull()
+
+        val imageUri = hdBitmap?.let { saveRenderPngAndGrantUri(context, it) }
 
         for (appWidgetId in appWidgetIds) {
             runCatching {
                 val views = RemoteViews(context.packageName, R.layout.widget_cover)
-                if (rendered != null) {
-                    views.setImageViewBitmap(R.id.widget_bg_image, rendered)
+
+                if (imageUri != null) {
+                    views.setImageViewUri(R.id.widget_bg_image, imageUri)
+                } else if (hdBitmap != null) {
+                    // Fallback compact scaled bitmap
+                    val small = Bitmap.createScaledBitmap(hdBitmap, 420, 404, true)
+                    views.setImageViewBitmap(R.id.widget_bg_image, small)
                 }
 
-                // Multi-tap broadcast PendingIntent (handles single, double & triple tap!)
-                val tapIntent = Intent(context, CoverWidgetProvider::class.java).apply {
-                    action = ACTION_WIDGET_TAP
-                }
-                val tapPi = PendingIntent.getBroadcast(
-                    context,
-                    0,
-                    tapIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                // Wire 3x3 invisible hit-zone grid
+                val cellIds = intArrayOf(
+                    R.id.hit_cell_0, R.id.hit_cell_1, R.id.hit_cell_2,
+                    R.id.hit_cell_3, R.id.hit_cell_4, R.id.hit_cell_5,
+                    R.id.hit_cell_6, R.id.hit_cell_7, R.id.hit_cell_8
                 )
-                views.setOnClickPendingIntent(R.id.widget_root, tapPi)
-                views.setOnClickPendingIntent(R.id.widget_bg_image, tapPi)
+
+                val bgPi = makeBroadcastPi(context, ACTION_WIDGET_BG_TAP, 10)
+                val clockPi = makeBroadcastPi(context, ACTION_WIDGET_CLOCK_TAP, 11)
+                val sc1Pi = makeBroadcastPi(context, ACTION_WIDGET_SHORTCUT_1, 12)
+                val sc2Pi = makeBroadcastPi(context, ACTION_WIDGET_SHORTCUT_2, 13)
+
+                val clockCells = mutableSetOf<Int>()
+                if (config.showTime) {
+                    clockCells.add(offsetToCellIndex(config.timeOffsetX, config.timeOffsetY))
+                }
+                if (config.showDate) {
+                    clockCells.add(offsetToCellIndex(config.dateOffsetX, config.dateOffsetY))
+                }
+
+                val sc1Cell = if (config.button1Enabled) {
+                    if (config.button1Corner == ButtonCorner.BOTTOM_LEFT) 6 else 8
+                } else -1
+                val sc2Cell = if (config.button2Enabled) {
+                    if (config.button2Corner == ButtonCorner.BOTTOM_LEFT) 6 else 8
+                } else -1
+
+                for (i in cellIds.indices) {
+                    val pi = when {
+                        i == sc1Cell -> sc1Pi
+                        i == sc2Cell -> sc2Pi
+                        i in clockCells -> clockPi
+                        else -> bgPi
+                    }
+                    views.setOnClickPendingIntent(cellIds[i], pi)
+                }
 
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }
+        hdBitmap?.recycle()
+    }
+
+    private fun offsetToCellIndex(offsetX: Float, offsetY: Float): Int {
+        val col = when {
+            offsetX < -0.28f -> 0
+            offsetX > 0.28f -> 2
+            else -> 1
+        }
+        val row = when {
+            offsetY < -0.28f -> 0
+            offsetY > 0.28f -> 2
+            else -> 1
+        }
+        return row * 3 + col
+    }
+
+    private fun saveRenderPngAndGrantUri(context: Context, bitmap: Bitmap): android.net.Uri? {
+        return runCatching {
+            // Use timestamped filename so launcher ImageView always refreshes cache!
+            val dir = File(context.cacheDir, "widgets").apply { mkdirs() }
+            dir.listFiles()?.forEach { old -> if (old.name.startsWith("render_")) old.delete() }
+            val outFile = File(dir, "render_${System.currentTimeMillis()}.png")
+            FileOutputStream(outFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                outFile
+            )
+            // Grant URI read permission to home launcher packages (Samsung One UI, Pixel, etc.)
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val launchers = context.packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            for (ri in launchers) {
+                context.grantUriPermission(
+                    ri.activityInfo.packageName,
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            context.grantUriPermission("com.sec.android.app.launcher", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.grantUriPermission("com.android.systemui", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            uri
+        }.getOrNull()
+    }
+
+    private fun makeBroadcastPi(context: Context, action: String, reqCode: Int): PendingIntent {
+        val intent = Intent(context, CoverWidgetProvider::class.java).apply { this.action = action }
+        return PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun readConfig(context: Context): WidgetConfig {
@@ -172,13 +292,15 @@ class CoverWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH_WIDGET = "com.jsuyog.zflipcoverwidget.ACTION_REFRESH_WIDGET"
         const val ACTION_MINUTE_TICK = "com.jsuyog.zflipcoverwidget.ACTION_MINUTE_TICK"
-        const val ACTION_WIDGET_TAP = "com.jsuyog.zflipcoverwidget.ACTION_WIDGET_TAP"
+        const val ACTION_WIDGET_BG_TAP = "com.jsuyog.zflipcoverwidget.ACTION_WIDGET_BG_TAP"
+        const val ACTION_WIDGET_CLOCK_TAP = "com.jsuyog.zflipcoverwidget.ACTION_WIDGET_CLOCK_TAP"
+        const val ACTION_WIDGET_SHORTCUT_1 = "com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_1"
+        const val ACTION_WIDGET_SHORTCUT_2 = "com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_2"
 
         private const val TAP_PREFS = "widget_tap_prefs"
         private const val KEY_LAST_TAP_MS = "last_tap_ms"
         private const val KEY_TAP_COUNT = "tap_count"
         private const val MULTI_TAP_WINDOW_MS = 480L
-        private const val SINGLE_TAP_WAIT_MS = 380L
         private const val TRIPLE_TAP_WAIT_MS = 360L
 
         private val mainHandler = Handler(Looper.getMainLooper())
@@ -217,7 +339,6 @@ class CoverWidgetProvider : AppWidgetProvider() {
                 val cal = Calendar.getInstance()
                 val secondsUntilNextMin = 60 - cal.get(Calendar.SECOND)
                 val triggerAt = SystemClock.elapsedRealtime() + (secondsUntilNextMin * 1000L) + 150L
-                // ELAPSED_REALTIME does NOT wake a sleeping phone — battery friendly!
                 am.set(AlarmManager.ELAPSED_REALTIME, triggerAt, pi)
             }
         }

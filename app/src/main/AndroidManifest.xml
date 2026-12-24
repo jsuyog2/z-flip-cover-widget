@@ -55,7 +55,10 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_REFRESH_WIDGET" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_MINUTE_TICK" />
-                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_TAP" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_BG_TAP" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_CLOCK_TAP" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_1" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_2" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_OPEN_ALARMS" />
             </intent-filter>
             <meta-data
@@ -66,6 +69,17 @@
                 android:name="com.samsung.android.sdk.subscreen.widget"
                 android:value="true" />
         </receiver>
+
+        <!-- FileProvider for serving high-resolution ARGB_8888 widget bitmaps with zero Binder limit -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Reboot persistence receiver -->
         <receiver
