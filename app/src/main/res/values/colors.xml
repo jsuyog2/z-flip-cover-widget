@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_dark">#0D0F18</color>
+    <color name="surface_dark">#171A26</color>
+    <color name="accent_violet">#7C3AED</color>
+    <color name="accent_violet_light">#A78BFA</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_muted">#9CA3AF</color>
+</resources>

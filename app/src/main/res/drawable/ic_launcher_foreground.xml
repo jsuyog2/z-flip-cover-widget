@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Flip phone outer shell -->
+    <path
+        android:fillColor="#1E2235"
+        android:strokeColor="#8B5CF6"
+        android:strokeWidth="2.5"
+        android:pathData="M30,28 L78,28 A10,10 0 0,1 88,38 L88,70 A10,10 0 0,1 78,80 L30,80 A10,10 0 0,1 20,70 L20,38 A10,10 0 0,1 30,28 Z" />
+    <!-- Cover screen cutout shape -->
+    <path
+        android:fillColor="#312E81"
+        android:pathData="M32,48 L52,48 A6,6 0 0,0 58,42 L58,40 A6,6 0 0,1 64,34 L76,34 A6,6 0 0,1 82,40 L82,68 A6,6 0 0,1 76,74 L32,74 A6,6 0 0,1 26,68 L26,54 A6,6 0 0,1 32,48 Z" />
+    <!-- Dual camera rings -->
+    <path
+        android:fillColor="#0D0F18"
+        android:strokeColor="#64748B"
+        android:strokeWidth="1.5"
+        android:pathData="M33,38m-4.5,0a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#0D0F18"
+        android:strokeColor="#64748B"
+        android:strokeWidth="1.5"
+        android:pathData="M45,38m-4.5,0a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0" />
+    <!-- Flash dot -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M53.5,38m-1.5,0a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0" />
+    <!-- Stylized clock lines inside cover screen -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M36,59 L56,59" />
+    <path
+        android:strokeColor="#A78BFA"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M36,66 L64,66" />
+</vector>
