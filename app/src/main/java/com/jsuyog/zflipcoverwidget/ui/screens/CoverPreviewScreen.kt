@@ -72,8 +72,12 @@ fun CoverPreviewScreen(
                 battery = battery,
                 interactive = true,
                 onTimeDateTap = {
-                    lastEvent = "Single tap on Time/Date → Opens Alarms & Clock"
-                    CoverActionExecutor.openAlarms(context)
+                    lastEvent = "Single tap on Time/Date → ${config.singleTapAction.displayName}"
+                    CoverActionExecutor.executeAction(
+                        context = context,
+                        action = config.singleTapAction,
+                        targetPackage = config.singleTapAppPackage
+                    )
                 },
                 onDoubleTap = {
                     lastEvent = "Double tap → ${config.doubleTapAction.displayName}"
@@ -109,7 +113,10 @@ fun CoverPreviewScreen(
             Spacer(Modifier.height(12.dp))
 
             GlassCard {
-                ActionLegendRow("Single tap Time / Date", if (config.showTime || config.showDate) "Open Alarms" else "Disabled")
+                ActionLegendRow(
+                    "Single tap Time / Date",
+                    if (config.showTime || config.showDate) config.singleTapAction.displayName else "Disabled"
+                )
                 Spacer(Modifier.height(8.dp))
                 ActionLegendRow("Double tap Background", config.doubleTapAction.displayName)
                 Spacer(Modifier.height(8.dp))

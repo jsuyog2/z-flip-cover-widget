@@ -8,9 +8,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Refresh cover widget after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Optional flashlight toggle action for double/triple tap gesture -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Flashlight toggle uses CameraManager.setTorchMode (no CAMERA permission required on API 23+) -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <!-- Discover launchable apps for Shortcut Studio & Gesture Studio app picker -->

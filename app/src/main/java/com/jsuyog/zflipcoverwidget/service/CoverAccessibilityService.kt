@@ -262,7 +262,7 @@ class CoverAccessibilityService : AccessibilityService() {
                     Gravity.CENTER
                 )
                 setOnClickListener {
-                    CoverActionExecutor.openAlarms(ctx, displayId)
+                    triggerGesture(config.singleTapAction, config.singleTapAppPackage)
                 }
             }
             root.addView(clock)
@@ -283,7 +283,7 @@ class CoverAccessibilityService : AccessibilityService() {
                     Gravity.CENTER
                 )
                 setOnClickListener {
-                    CoverActionExecutor.openAlarms(ctx, displayId)
+                    triggerGesture(config.singleTapAction, config.singleTapAppPackage)
                 }
             }
             root.addView(date)

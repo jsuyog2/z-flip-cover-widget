@@ -57,6 +57,11 @@ fun GestureStudioScreen(
 ) {
     var pickingAppFor by remember { mutableStateOf<String?>(null) }
 
+    fun appLabelFor(pkg: String): String {
+        if (pkg.isBlank()) return "Default App"
+        return installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -64,7 +69,7 @@ fun GestureStudioScreen(
     ) {
         StudioTopBar(
             title = "Gesture Studio",
-            subtitle = "Configure double-tap & triple-tap cover screen actions",
+            subtitle = "Customize clock tap, double-tap & triple-tap actions",
             onBack = onBack
         )
 
@@ -74,70 +79,110 @@ fun GestureStudioScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            GlassCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Single Tap (Time / Date)", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (config.showTime || config.showDate) "Opens Android Alarms & Clock"
-                            else "Disabled because both Time & Date are hidden",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
+            GlassCard(paddingDp = 12) {
+                ActionDropdownRow(
+                    title = "Clock / Date Tap",
+                    subtitle = if (config.showTime || config.showDate) {
+                        if (config.singleTapAction == GestureAction.OPEN_APP) {
+                            "Opens: ${appLabelFor(config.singleTapAppPackage)}"
+                        } else {
+                            "Default: Alarm (or choose any Clock / App)"
+                        }
+                    } else {
+                        "Disabled because both Time & Date are hidden"
+                    },
+                    selected = config.singleTapAction,
+                    onSelect = { action ->
+                        onUpdate { it.copy(singleTapAction = action) }
+                        if (action == GestureAction.OPEN_APP) pickingAppFor = "single"
                     }
+                )
+                if (config.singleTapAction == GestureAction.OPEN_APP) {
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        if (config.showTime || config.showDate) "Alarms" else "Off",
+                        "Choose app (${appLabelFor(config.singleTapAppPackage)})",
                         color = AccentVioletLight,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable { pickingAppFor = "single" }
+                            .padding(vertical = 3.dp)
                     )
                 }
-            }
 
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-            GlassCard {
                 ActionDropdownRow(
                     title = "Double Tap",
-                    subtitle = "Default: Lock Screen (requires Accessibility)",
+                    subtitle = if (config.doubleTapAction == GestureAction.OPEN_APP) {
+                        "Opens: ${appLabelFor(config.doubleTapAppPackage)}"
+                    } else {
+                        "Default: Lock Screen (requires Accessibility)"
+                    },
                     selected = config.doubleTapAction,
                     onSelect = { action ->
                         onUpdate { it.copy(doubleTapAction = action) }
                         if (action == GestureAction.OPEN_APP) pickingAppFor = "double"
                     }
                 )
-                Spacer(Modifier.height(14.dp))
+                if (config.doubleTapAction == GestureAction.OPEN_APP) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Choose app (${appLabelFor(config.doubleTapAppPackage)})",
+                        color = AccentVioletLight,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable { pickingAppFor = "double" }
+                            .padding(vertical = 3.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
                 ActionDropdownRow(
                     title = "Triple Tap",
-                    subtitle = "Optional action (default: None)",
+                    subtitle = if (config.tripleTapAction == GestureAction.OPEN_APP) {
+                        "Opens: ${appLabelFor(config.tripleTapAppPackage)}"
+                    } else {
+                        "Optional action (default: None)"
+                    },
                     selected = config.tripleTapAction,
                     onSelect = { action ->
                         onUpdate { it.copy(tripleTapAction = action) }
                         if (action == GestureAction.OPEN_APP) pickingAppFor = "triple"
                     }
                 )
+                if (config.tripleTapAction == GestureAction.OPEN_APP) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Choose app (${appLabelFor(config.tripleTapAppPackage)})",
+                        color = AccentVioletLight,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable { pickingAppFor = "triple" }
+                            .padding(vertical = 3.dp)
+                    )
+                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            GlassCard {
+            GlassCard(paddingDp = 12) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(
                         Icons.Rounded.Info,
                         contentDescription = null,
                         tint = AccentVioletLight,
-                        modifier = Modifier.size(18.dp).padding(top = 2.dp)
+                        modifier = Modifier.size(16.dp).padding(top = 2.dp)
                     )
                     Spacer(Modifier.padding(start = 8.dp))
                     Text(
-                        "Available actions: Lock Screen, Open App, Camera, Alarm, Flashlight, or None.\n\nTiming note: If triple-tap is assigned, the app waits briefly (~340ms) after tap 2 before running the double-tap action.",
+                        "Select \"Alarm\" to use your default clock app, or \"Open App\" to pick a specific clock app (e.g., Samsung Clock or Google Clock). If triple-tap is assigned, the app waits briefly (~340ms) after tap 2.",
                         color = TextSecondary,
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
                     )
                 }
             }
@@ -148,7 +193,8 @@ fun GestureStudioScreen(
             onClick = onSave,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .height(46.dp)
         )
     }
 
@@ -160,8 +206,11 @@ fun GestureStudioScreen(
                 val target = pickingAppFor
                 pickingAppFor = null
                 onUpdate { c ->
-                    if (target == "double") c.copy(doubleTapAppPackage = app.packageName)
-                    else c.copy(tripleTapAppPackage = app.packageName)
+                    when (target) {
+                        "single" -> c.copy(singleTapAppPackage = app.packageName)
+                        "double" -> c.copy(doubleTapAppPackage = app.packageName)
+                        else -> c.copy(tripleTapAppPackage = app.packageName)
+                    }
                 }
             }
         )
@@ -178,21 +227,21 @@ private fun ActionDropdownRow(
     var expanded by remember { mutableStateOf(false) }
 
     Column {
-        Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
         Text(subtitle, color = TextSecondary, fontSize = 11.5.sp)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Box {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(SurfaceElevated)
                     .clickable { expanded = true }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(selected.displayName, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(selected.displayName, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
                 Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = AccentVioletLight)
             }
             DropdownMenu(

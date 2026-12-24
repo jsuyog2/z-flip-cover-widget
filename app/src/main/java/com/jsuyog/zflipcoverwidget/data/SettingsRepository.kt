@@ -86,6 +86,8 @@ class SettingsRepository(private val context: Context) {
 
         val DRAG_THRESHOLD = floatPreferencesKey("drag_threshold")
 
+        val SINGLE_TAP = stringPreferencesKey("single_tap")
+        val SINGLE_TAP_PKG = stringPreferencesKey("single_tap_pkg")
         val DOUBLE_TAP = stringPreferencesKey("double_tap")
         val DOUBLE_TAP_PKG = stringPreferencesKey("double_tap_pkg")
         val TRIPLE_TAP = stringPreferencesKey("triple_tap")
@@ -163,6 +165,8 @@ class SettingsRepository(private val context: Context) {
 
             dragThresholdDp = p[Keys.DRAG_THRESHOLD] ?: 52f,
 
+            singleTapAction = enumOrDefault(p[Keys.SINGLE_TAP], GestureAction.ALARM),
+            singleTapAppPackage = p[Keys.SINGLE_TAP_PKG] ?: "",
             doubleTapAction = enumOrDefault(p[Keys.DOUBLE_TAP], GestureAction.LOCK_SCREEN),
             doubleTapAppPackage = p[Keys.DOUBLE_TAP_PKG] ?: "",
             tripleTapAction = enumOrDefault(p[Keys.TRIPLE_TAP], GestureAction.NONE),
@@ -241,6 +245,8 @@ class SettingsRepository(private val context: Context) {
 
             p[Keys.DRAG_THRESHOLD] = c.dragThresholdDp
 
+            p[Keys.SINGLE_TAP] = c.singleTapAction.name
+            p[Keys.SINGLE_TAP_PKG] = c.singleTapAppPackage
             p[Keys.DOUBLE_TAP] = c.doubleTapAction.name
             p[Keys.DOUBLE_TAP_PKG] = c.doubleTapAppPackage
             p[Keys.TRIPLE_TAP] = c.tripleTapAction.name

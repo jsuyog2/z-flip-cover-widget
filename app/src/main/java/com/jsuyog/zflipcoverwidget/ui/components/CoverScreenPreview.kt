@@ -194,7 +194,6 @@ fun CoverScreenPreview(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
             .aspectRatio(1.04f)
             .clip(outerShape)
             .background(if (showDeviceFrame) Color(0xFF0A0C12) else Color.Transparent)

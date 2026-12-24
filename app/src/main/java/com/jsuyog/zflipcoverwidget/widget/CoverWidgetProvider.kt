@@ -115,15 +115,27 @@ class CoverWidgetProvider : AppWidgetProvider() {
                 }
 
                 if (config.showTime || config.showDate) {
-                    val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val tapIntent = when (config.singleTapAction) {
+                        com.jsuyog.zflipcoverwidget.data.GestureAction.ALARM ->
+                            Intent(AlarmClock.ACTION_SHOW_ALARMS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        com.jsuyog.zflipcoverwidget.data.GestureAction.CAMERA ->
+                            Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        com.jsuyog.zflipcoverwidget.data.GestureAction.OPEN_APP ->
+                            (if (config.singleTapAppPackage.isNotBlank()) {
+                                context.packageManager.getLaunchIntentForPackage(config.singleTapAppPackage)
+                            } else null)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                ?: Intent(AlarmClock.ACTION_SHOW_ALARMS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        com.jsuyog.zflipcoverwidget.data.GestureAction.NONE -> null
+                        else -> Intent(context, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                     }
-                    val pi = PendingIntent.getActivity(
-                        context,
-                        appWidgetId,
-                        alarmIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                    val pi = tapIntent?.let {
+                        PendingIntent.getActivity(
+                            context,
+                            appWidgetId,
+                            it,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    }
                     views.setOnClickPendingIntent(R.id.widget_clock_date_group, pi)
                 } else {
                     val openApp = Intent(context, MainActivity::class.java).apply {

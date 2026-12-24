@@ -157,6 +157,8 @@ data class WidgetConfig(
     val dragThresholdDp: Float = 52f,
 
     // Gestures
+    val singleTapAction: GestureAction = GestureAction.ALARM,
+    val singleTapAppPackage: String = "",
     val doubleTapAction: GestureAction = GestureAction.LOCK_SCREEN,
     val doubleTapAppPackage: String = "",
     val tripleTapAction: GestureAction = GestureAction.NONE,

@@ -83,7 +83,8 @@ fun ThemesStudioScreen(
                                 config = previewConfig,
                                 battery = battery,
                                 interactive = false,
-                                showDeviceFrame = false
+                                showDeviceFrame = false,
+                                modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(theme.displayName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
