@@ -14,12 +14,19 @@ enum class CoverTheme(
 }
 
 enum class ClockFontOption(val displayName: String) {
-    SYSTEM("System"),
+    SYSTEM("System Default"),
     SANS_LIGHT("Sans Light"),
-    SERIF("Serif"),
+    SANS_THIN("Sans Thin"),
+    SANS_MEDIUM("Sans Medium"),
+    SANS_CONDENSED("Condensed"),
+    SANS_CONDENSED_BOLD("Condensed Bold"),
+    SERIF("Serif Classic"),
+    SERIF_LIGHT("Serif Light"),
     MONOSPACE("Monospace"),
+    CASUAL("Casual"),
+    CURSIVE("Script / Cursive"),
     ROUNDED_BOLD("Bold Display"),
-    CUSTOM("Custom TTF/OTF")
+    CUSTOM("Custom TTF / OTF")
 }
 
 enum class OpeningAnimation(val displayName: String) {
@@ -121,6 +128,14 @@ data class WidgetConfig(
     val customFontPath: String? = null,
     val customFontName: String? = null,
 
+    // Typography spacing, padding & margin controls
+    val timeLineHeight: Float = 0.88f,
+    val timeLetterSpacing: Float = -0.02f,
+    val dateLetterSpacing: Float = 0f,
+    val batteryGapDp: Float = 4f,
+    val elementPaddingDp: Float = 0f,
+    val contentMarginDp: Float = 12f,
+
     // Background editor
     val hasCustomBackground: Boolean = false,
     val bgFitMode: BgFitMode = BgFitMode.FILL,
@@ -156,6 +171,7 @@ data class WidgetConfig(
 
     val dragThresholdDp: Float = 52f,
     val shortcutHoldToOpen: Boolean = false,
+    val shortcutHoldSeconds: Float = 3f,
 
     // Gestures
     val singleTapAction: GestureAction = GestureAction.ALARM,

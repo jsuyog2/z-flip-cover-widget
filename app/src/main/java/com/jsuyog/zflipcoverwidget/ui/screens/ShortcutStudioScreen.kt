@@ -180,17 +180,22 @@ fun ShortcutStudioScreen(
                         Spacer(Modifier.height(4.dp))
                         SettingToggleRow(
                             title = "Hold to Open Floating App",
-                            subtitle = "Press & hold a floating shortcut to launch it (in addition to drag inward)",
+                            subtitle = "Shows circular loading ring while holding on Cover Overlay & Preview",
                             checked = config.shortcutHoldToOpen,
                             onCheckedChange = { on -> onUpdate { it.copy(shortcutHoldToOpen = on) } }
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Drag inward past the threshold to launch (grows & vibrates when ready). Tap only nudges as a hint to prevent pocket launches.",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
-                        Spacer(Modifier.height(8.dp))
+                        if (config.shortcutHoldToOpen) {
+                            Spacer(Modifier.height(4.dp))
+                            LabeledSlider(
+                                label = "Hold Duration",
+                                valueText = "${config.shortcutHoldSeconds.roundToInt()}s",
+                                value = config.shortcutHoldSeconds.coerceIn(3f, 10f),
+                                valueRange = 3f..10f
+                            ) { v ->
+                                onUpdate { it.copy(shortcutHoldSeconds = v.roundToInt().toFloat()) }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         LabeledSlider(
                             label = "Drag Threshold",
                             valueText = "${config.dragThresholdDp.roundToInt()}dp",
@@ -199,6 +204,13 @@ fun ShortcutStudioScreen(
                         ) { v ->
                             onUpdate { it.copy(dragThresholdDp = v) }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Note: Android home screen launchers reserve drag & long-press for resizing widgets, so tap-to-open works on home screen widgets while live drag & the 3–10s hold ring run on the Cover Screen Overlay and in-app Cover Preview.",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        )
                     }
                 }
             }

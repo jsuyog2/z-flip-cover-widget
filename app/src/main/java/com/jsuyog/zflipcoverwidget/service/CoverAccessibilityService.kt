@@ -237,16 +237,8 @@ class CoverAccessibilityService : AccessibilityService() {
         }
         root.addView(bgView)
 
-        fun resolveTf(option: ClockFontOption): Typeface? = when (option) {
-            ClockFontOption.SYSTEM -> null
-            ClockFontOption.SANS_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-            ClockFontOption.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            ClockFontOption.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            ClockFontOption.ROUNDED_BOLD -> Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            ClockFontOption.CUSTOM -> if (!config.customFontPath.isNullOrBlank()) {
-                runCatching { Typeface.createFromFile(config.customFontPath) }.getOrNull()
-            } else null
-        }
+        fun resolveTf(option: ClockFontOption): Typeface =
+            com.jsuyog.zflipcoverwidget.ui.components.resolveTypefaceNative(option, config.customFontPath)
 
         val dm = ctx.resources.displayMetrics
         val halfW = dm.widthPixels * 0.45f
@@ -259,7 +251,8 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.timeColor.toInt())
                 alpha = config.timeOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.timeSizeSp)
-                resolveTf(config.timeFont)?.let { typeface = it }
+                letterSpacing = config.timeLetterSpacing
+                typeface = resolveTf(config.timeFont)
                 translationX = config.timeOffsetX * halfW
                 translationY = config.timeOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -281,7 +274,8 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.dateColor.toInt())
                 alpha = config.dateOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.dateSizeSp)
-                resolveTf(config.dateFont)?.let { typeface = it }
+                letterSpacing = config.dateLetterSpacing
+                typeface = resolveTf(config.dateFont)
                 translationX = config.dateOffsetX * halfW
                 translationY = config.dateOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -302,7 +296,7 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.batteryColor.toInt())
                 alpha = config.batteryOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.batterySizeSp)
-                resolveTf(config.batteryFont)?.let { typeface = it }
+                typeface = resolveTf(config.batteryFont)
                 translationX = config.batteryOffsetX * halfW
                 translationY = config.batteryOffsetY * halfH
                 layoutParams = FrameLayout.LayoutParams(
@@ -359,7 +353,7 @@ class CoverAccessibilityService : AccessibilityService() {
         displayId: Int
     ): View {
         val sizePx = dp(ctx, sizeDp.toInt())
-        val marginPx = dp(ctx, 20)
+        val marginPx = dp(ctx, currentConfig.contentMarginDp.toInt())
         val thresholdPx = dp(ctx, thresholdDp.toInt()).toFloat()
 
         val resId = when (iconType) {
@@ -423,7 +417,8 @@ class CoverAccessibilityService : AccessibilityService() {
                     triggeredHaptic = false
                     launchedByHold = false
                     if (currentConfig.shortcutHoldToOpen) {
-                        mainHandler.postDelayed(holdRunnable, 480L)
+                        val holdMs = (currentConfig.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong()
+                        mainHandler.postDelayed(holdRunnable, holdMs)
                     }
                     true
                 }

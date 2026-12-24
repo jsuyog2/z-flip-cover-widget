@@ -59,27 +59,116 @@ import com.jsuyog.zflipcoverwidget.ui.theme.SurfaceElevated
 import com.jsuyog.zflipcoverwidget.ui.theme.TextPrimary
 import com.jsuyog.zflipcoverwidget.ui.theme.TextSecondary
 
-fun resolveFontFamily(option: ClockFontOption, customFontPath: String?): FontFamily {
+fun resolveTypefaceNative(option: ClockFontOption, customFontPath: String?): Typeface {
     return when (option) {
-        ClockFontOption.SYSTEM -> FontFamily.SansSerif
-        ClockFontOption.SANS_LIGHT -> FontFamily.SansSerif
-        ClockFontOption.SERIF -> FontFamily.Serif
-        ClockFontOption.MONOSPACE -> FontFamily.Monospace
-        ClockFontOption.ROUNDED_BOLD -> FontFamily.SansSerif
+        ClockFontOption.SYSTEM -> Typeface.DEFAULT
+        ClockFontOption.SANS_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+        ClockFontOption.SANS_THIN -> Typeface.create("sans-serif-thin", Typeface.NORMAL)
+        ClockFontOption.SANS_MEDIUM -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        ClockFontOption.SANS_CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+        ClockFontOption.SANS_CONDENSED_BOLD -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        ClockFontOption.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        ClockFontOption.SERIF_LIGHT -> Typeface.create("serif", Typeface.NORMAL)
+        ClockFontOption.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        ClockFontOption.CASUAL -> Typeface.create("casual", Typeface.NORMAL)
+        ClockFontOption.CURSIVE -> Typeface.create("cursive", Typeface.NORMAL)
+        ClockFontOption.ROUNDED_BOLD -> Typeface.create("sans-serif-black", Typeface.BOLD)
         ClockFontOption.CUSTOM -> {
             if (!customFontPath.isNullOrBlank()) {
-                val tf = runCatching { Typeface.createFromFile(customFontPath) }.getOrNull()
-                if (tf != null) FontFamily(tf) else FontFamily.SansSerif
-            } else FontFamily.SansSerif
+                runCatching { Typeface.createFromFile(customFontPath) }.getOrDefault(Typeface.DEFAULT)
+            } else Typeface.DEFAULT
         }
     }
 }
 
+fun resolveFontFamily(option: ClockFontOption, customFontPath: String?): FontFamily {
+    return FontFamily(resolveTypefaceNative(option, customFontPath))
+}
+
 fun resolveFontWeight(option: ClockFontOption): FontWeight {
     return when (option) {
-        ClockFontOption.SANS_LIGHT -> FontWeight.Light
+        ClockFontOption.SANS_THIN -> FontWeight.Thin
+        ClockFontOption.SANS_LIGHT, ClockFontOption.SERIF_LIGHT -> FontWeight.Light
+        ClockFontOption.SANS_MEDIUM -> FontWeight.Medium
+        ClockFontOption.SANS_CONDENSED_BOLD, ClockFontOption.SERIF, ClockFontOption.MONOSPACE -> FontWeight.Bold
         ClockFontOption.ROUNDED_BOLD -> FontWeight.Black
-        else -> FontWeight.SemiBold
+        else -> FontWeight.Normal
+    }
+}
+
+@Composable
+fun FontDropdownPicker(
+    selected: ClockFontOption,
+    customFontName: String?,
+    customFontPath: String?,
+    onSelect: (ClockFontOption) -> Unit,
+    onImportCustom: () -> Unit
+) {
+    val expandedState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val label = if (selected == ClockFontOption.CUSTOM && !customFontName.isNullOrBlank()) {
+        customFontName
+    } else selected.displayName
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(SurfaceElevated)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp))
+                .clickable { expandedState.value = true }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Font", color = TextSecondary, fontSize = 10.5.sp)
+                Text(
+                    text = label,
+                    color = TextPrimary,
+                    fontFamily = resolveFontFamily(selected, customFontPath),
+                    fontSize = 14.sp
+                )
+            }
+            Text("▾", color = AccentVioletLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = expandedState.value,
+            onDismissRequest = { expandedState.value = false },
+            modifier = Modifier.background(SurfaceCard)
+        ) {
+            ClockFontOption.entries.forEach { font ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (font == ClockFontOption.CUSTOM && !customFontName.isNullOrBlank()) {
+                                    "Custom: $customFontName"
+                                } else font.displayName,
+                                color = if (font == selected) AccentVioletLight else TextPrimary,
+                                fontFamily = resolveFontFamily(font, customFontPath),
+                                fontSize = 14.sp
+                            )
+                            if (font == selected) {
+                                Text("✓", color = AccentVioletLight, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    },
+                    onClick = {
+                        expandedState.value = false
+                        if (font == ClockFontOption.CUSTOM && customFontPath.isNullOrBlank()) {
+                            onImportCustom()
+                        } else {
+                            onSelect(font)
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 

@@ -52,6 +52,13 @@ class SettingsRepository(private val context: Context) {
         val CUSTOM_FONT_PATH = stringPreferencesKey("custom_font_path")
         val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
 
+        val TIME_LINE_HEIGHT = floatPreferencesKey("time_line_height")
+        val TIME_LETTER_SPACING = floatPreferencesKey("time_letter_spacing")
+        val DATE_LETTER_SPACING = floatPreferencesKey("date_letter_spacing")
+        val BATTERY_GAP_DP = floatPreferencesKey("battery_gap_dp")
+        val ELEMENT_PADDING_DP = floatPreferencesKey("element_padding_dp")
+        val CONTENT_MARGIN_DP = floatPreferencesKey("content_margin_dp")
+
         val HAS_CUSTOM_BG = booleanPreferencesKey("has_custom_bg")
         val BG_FIT_MODE = stringPreferencesKey("bg_fit_mode")
         val BG_ZOOM = floatPreferencesKey("bg_zoom")
@@ -86,6 +93,7 @@ class SettingsRepository(private val context: Context) {
 
         val DRAG_THRESHOLD = floatPreferencesKey("drag_threshold")
         val SHORTCUT_HOLD_TO_OPEN = booleanPreferencesKey("shortcut_hold_to_open")
+        val SHORTCUT_HOLD_SECONDS = floatPreferencesKey("shortcut_hold_seconds")
 
         val SINGLE_TAP = stringPreferencesKey("single_tap")
         val SINGLE_TAP_PKG = stringPreferencesKey("single_tap_pkg")
@@ -132,6 +140,13 @@ class SettingsRepository(private val context: Context) {
             customFontPath = p[Keys.CUSTOM_FONT_PATH],
             customFontName = p[Keys.CUSTOM_FONT_NAME],
 
+            timeLineHeight = p[Keys.TIME_LINE_HEIGHT] ?: 0.88f,
+            timeLetterSpacing = p[Keys.TIME_LETTER_SPACING] ?: -0.02f,
+            dateLetterSpacing = p[Keys.DATE_LETTER_SPACING] ?: 0f,
+            batteryGapDp = p[Keys.BATTERY_GAP_DP] ?: 4f,
+            elementPaddingDp = p[Keys.ELEMENT_PADDING_DP] ?: 0f,
+            contentMarginDp = p[Keys.CONTENT_MARGIN_DP] ?: 12f,
+
             hasCustomBackground = p[Keys.HAS_CUSTOM_BG] ?: false,
             bgFitMode = enumOrDefault(p[Keys.BG_FIT_MODE], BgFitMode.FILL),
             bgZoom = p[Keys.BG_ZOOM] ?: 1.0f,
@@ -166,6 +181,7 @@ class SettingsRepository(private val context: Context) {
 
             dragThresholdDp = p[Keys.DRAG_THRESHOLD] ?: 52f,
             shortcutHoldToOpen = p[Keys.SHORTCUT_HOLD_TO_OPEN] ?: false,
+            shortcutHoldSeconds = p[Keys.SHORTCUT_HOLD_SECONDS] ?: 3f,
 
             singleTapAction = enumOrDefault(p[Keys.SINGLE_TAP], GestureAction.ALARM),
             singleTapAppPackage = p[Keys.SINGLE_TAP_PKG] ?: "",
@@ -213,6 +229,13 @@ class SettingsRepository(private val context: Context) {
             if (c.customFontPath != null) p[Keys.CUSTOM_FONT_PATH] = c.customFontPath
             if (c.customFontName != null) p[Keys.CUSTOM_FONT_NAME] = c.customFontName
 
+            p[Keys.TIME_LINE_HEIGHT] = c.timeLineHeight
+            p[Keys.TIME_LETTER_SPACING] = c.timeLetterSpacing
+            p[Keys.DATE_LETTER_SPACING] = c.dateLetterSpacing
+            p[Keys.BATTERY_GAP_DP] = c.batteryGapDp
+            p[Keys.ELEMENT_PADDING_DP] = c.elementPaddingDp
+            p[Keys.CONTENT_MARGIN_DP] = c.contentMarginDp
+
             p[Keys.HAS_CUSTOM_BG] = c.hasCustomBackground
             p[Keys.BG_FIT_MODE] = c.bgFitMode.name
             p[Keys.BG_ZOOM] = c.bgZoom
@@ -247,6 +270,7 @@ class SettingsRepository(private val context: Context) {
 
             p[Keys.DRAG_THRESHOLD] = c.dragThresholdDp
             p[Keys.SHORTCUT_HOLD_TO_OPEN] = c.shortcutHoldToOpen
+            p[Keys.SHORTCUT_HOLD_SECONDS] = c.shortcutHoldSeconds
 
             p[Keys.SINGLE_TAP] = c.singleTapAction.name
             p[Keys.SINGLE_TAP_PKG] = c.singleTapAppPackage

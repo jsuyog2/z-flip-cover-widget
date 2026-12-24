@@ -123,6 +123,7 @@ object WidgetRenderer {
                     typeface = tf
                     textAlign = Paint.Align.CENTER
                     isLinearText = true
+                    letterSpacing = config.timeLetterSpacing
                     if (neon) {
                         setShadowLayer(20f * scale, 0f, 0f, textColor)
                     } else {
@@ -134,7 +135,7 @@ object WidgetRenderer {
 
                 when (config.theme) {
                     CoverTheme.BOLD_STACK -> {
-                        val lineGap = fontSizePx * 0.42f
+                        val lineGap = fontSizePx * (config.timeLineHeight * 0.50f)
                         canvas.drawText(hourStr, tx, ty + baselineOffset - lineGap, paint)
                         canvas.drawText(minStr, tx, ty + baselineOffset + lineGap, paint)
                     }
@@ -163,18 +164,20 @@ object WidgetRenderer {
                 typeface = tf
                 textAlign = Paint.Align.CENTER
                 isLinearText = true
+                letterSpacing = config.dateLetterSpacing
                 setShadowLayer(8f * scale, 0f, 2f * scale, Color.argb(150, 0, 0, 0))
             }
             val fm = paint.fontMetrics
             canvas.drawText(dateText, dx, dy - (fm.ascent + fm.descent) / 2f, paint)
         }
 
-        // 4. Battery Element (honors config.batteryFont!)
+        // 4. Battery Element (honors config.batteryFont, batteryGapDp & draws battery vector icon!)
         if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
             val bx = cx + config.batteryOffsetX * halfW
             val by = cy + config.batteryOffsetY * halfH
             val battTf = resolveTypeface(config.batteryFont, config.customFontPath)
             drawBatteryIndicator(
+                context = context,
                 canvas = canvas,
                 cx = bx,
                 cy = by,
@@ -183,11 +186,12 @@ object WidgetRenderer {
                 color = applyAlpha(config.batteryColor.toInt(), config.batteryOpacity),
                 textSizePx = (config.batterySizeSp * scale * 2.3f).coerceIn(16f, 52f),
                 typeface = battTf,
+                gapPx = config.batteryGapDp * scale * 2.2f,
                 scale = scale
             )
         }
 
-        // 5. Floating Shortcut Button Visual Badges (exact white vector icons!)
+        // 5. Floating Shortcut Button Visual Badges (exact white vector icons + contentMarginDp!)
         if (config.button1Enabled) {
             drawShortcutBadge(
                 context = context,
@@ -198,6 +202,7 @@ object WidgetRenderer {
                 icon = config.button1Icon,
                 sizePx = (config.button1SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button1Opacity,
+                marginPx = config.contentMarginDp * scale * 2.0f,
                 scale = scale
             )
         }
@@ -211,6 +216,7 @@ object WidgetRenderer {
                 icon = config.button2Icon,
                 sizePx = (config.button2SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button2Opacity,
+                marginPx = config.contentMarginDp * scale * 2.0f,
                 scale = scale
             )
         }
@@ -467,6 +473,7 @@ object WidgetRenderer {
     }
 
     private fun drawBatteryIndicator(
+        context: Context,
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -475,6 +482,7 @@ object WidgetRenderer {
         color: Int,
         textSizePx: Float,
         typeface: Typeface,
+        gapPx: Float,
         scale: Float
     ) {
         val label = if (battery.isCharging) "${battery.level}% ⚡" else "${battery.level}%"
@@ -495,7 +503,7 @@ object WidgetRenderer {
                 val cellH = 18f * scale
                 val gap = 4f * scale
                 val cellsTotalW = 5 * cellW + 4 * gap
-                val totalW = cellsTotalW + 10f * scale + tw
+                val totalW = cellsTotalW + gapPx + tw
                 var x = cx - totalW / 2f
                 val active = (battery.level / 20).coerceIn(1, 5)
                 for (i in 1..5) {
@@ -509,12 +517,12 @@ object WidgetRenderer {
                     x += cellW + gap
                 }
                 textPaint.textAlign = Paint.Align.LEFT
-                canvas.drawText(label, x + 6f * scale, baseline, textPaint)
+                canvas.drawText(label, x - gap + gapPx, baseline, textPaint)
             }
             BatteryStyle.HORIZONTAL_BAR -> {
                 val barW = 90f * scale
                 val barH = 11f * scale
-                val totalW = barW + 10f * scale + tw
+                val totalW = barW + gapPx + tw
                 val left = cx - totalW / 2f
                 canvas.drawRoundRect(
                     RectF(left, cy - barH / 2f, left + barW, cy + barH / 2f),
@@ -528,7 +536,7 @@ object WidgetRenderer {
                     Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
                 )
                 textPaint.textAlign = Paint.Align.LEFT
-                canvas.drawText(label, left + barW + 8f * scale, baseline, textPaint)
+                canvas.drawText(label, left + barW + gapPx, baseline, textPaint)
             }
             BatteryStyle.CAPSULE -> {
                 val padX = 16f * scale
@@ -553,8 +561,28 @@ object WidgetRenderer {
                 canvas.drawText(label, cx, baseline, textPaint)
             }
             BatteryStyle.ICON_PERCENT -> {
-                textPaint.textAlign = Paint.Align.CENTER
-                canvas.drawText(label, cx, baseline, textPaint)
+                // Draw crisp battery vector icon matching CoverScreenPreview!
+                val iconRes = if (battery.isCharging) {
+                    com.jsuyog.zflipcoverwidget.R.drawable.ic_batt_charging
+                } else {
+                    com.jsuyog.zflipcoverwidget.R.drawable.ic_batt_full
+                }
+                val iconDrawable = androidx.core.content.ContextCompat.getDrawable(context, iconRes)?.mutate()
+                val iconSize = textSizePx * 1.15f
+                val totalW = iconSize + gapPx + tw
+                val startX = cx - totalW / 2f
+                if (iconDrawable != null) {
+                    iconDrawable.setTint(color)
+                    iconDrawable.setBounds(
+                        startX.toInt(),
+                        (cy - iconSize / 2f).toInt(),
+                        (startX + iconSize).toInt(),
+                        (cy + iconSize / 2f).toInt()
+                    )
+                    iconDrawable.draw(canvas)
+                }
+                textPaint.textAlign = Paint.Align.LEFT
+                canvas.drawText(label, startX + iconSize + gapPx, baseline, textPaint)
             }
         }
     }
@@ -568,12 +596,12 @@ object WidgetRenderer {
         icon: ShortcutIconType,
         sizePx: Float,
         opacity: Float,
+        marginPx: Float,
         scale: Float
     ) {
-        val margin = 22f * scale
         val r = sizePx / 2f
-        val cx = if (corner == ButtonCorner.BOTTOM_LEFT) margin + r else w - margin - r
-        val cy = h - margin - r
+        val cx = if (corner == ButtonCorner.BOTTOM_LEFT) marginPx + r else w - marginPx - r
+        val cy = h - marginPx - r
 
         canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = applyAlpha(Color.parseColor("#1E293B"), opacity * 0.72f)
@@ -610,18 +638,7 @@ object WidgetRenderer {
     }
 
     private fun resolveTypeface(option: ClockFontOption, customFontPath: String?): Typeface {
-        return when (option) {
-            ClockFontOption.SYSTEM -> Typeface.DEFAULT
-            ClockFontOption.SANS_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-            ClockFontOption.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            ClockFontOption.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            ClockFontOption.ROUNDED_BOLD -> Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            ClockFontOption.CUSTOM -> {
-                if (!customFontPath.isNullOrBlank()) {
-                    runCatching { Typeface.createFromFile(customFontPath) }.getOrDefault(Typeface.DEFAULT)
-                } else Typeface.DEFAULT
-            }
-        }
+        return com.jsuyog.zflipcoverwidget.ui.components.resolveTypefaceNative(option, customFontPath)
     }
 
     private fun applyAlpha(color: Int, opacity: Float): Int {

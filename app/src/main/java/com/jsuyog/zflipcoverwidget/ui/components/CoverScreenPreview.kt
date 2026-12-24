@@ -332,7 +332,7 @@ fun CoverScreenPreview(
                     fontWeight = timeFontWeight,
                     fontSize = (config.timeSizeSp * scaleFactor * 1.15f).coerceIn(18f, 76f).sp,
                     color = Color(config.timeColor),
-                    letterSpacing = if (config.theme == CoverTheme.NEON) 2.sp else (-1).sp,
+                    letterSpacing = ((if (config.theme == CoverTheme.NEON) 0.08f else config.timeLetterSpacing) * config.timeSizeSp * scaleFactor).sp,
                     shadow = Shadow(
                         color = if (neonGlow) Color(config.timeColor).copy(alpha = 0.85f) else Color(0x88000000),
                         offset = if (neonGlow) Offset.Zero else Offset(0f, 3f),
@@ -351,6 +351,7 @@ fun CoverScreenPreview(
                         }
                         .alpha(config.timeOpacity * animAlpha)
                         .scale(animScale)
+                        .padding((config.elementPaddingDp * scaleFactor).dp)
                         .then(dragCueModifier(activeDragTarget == "time"))
                         .then(
                             if (allowElementDrag) {
@@ -376,8 +377,8 @@ fun CoverScreenPreview(
                     when (config.theme) {
                         CoverTheme.BOLD_STACK -> {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(hourStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * 0.88f))
-                                Text(minStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * 0.88f))
+                                Text(hourStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * config.timeLineHeight))
+                                Text(minStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * config.timeLineHeight))
                             }
                         }
                         CoverTheme.RETRO_FLIP -> {
@@ -431,6 +432,7 @@ fun CoverScreenPreview(
                         style = TextStyle(
                             fontFamily = dateFontFamily,
                             fontSize = (config.dateSizeSp * scaleFactor * 1.15f).coerceIn(8f, 24f).sp,
+                            letterSpacing = (config.dateLetterSpacing * config.dateSizeSp * scaleFactor).sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(config.dateColor),
                             shadow = Shadow(color = Color(0x88000000), offset = Offset(0f, 1f), blurRadius = 6f)
@@ -451,6 +453,7 @@ fun CoverScreenPreview(
                             )
                         }
                         .alpha(config.batteryOpacity * animAlpha)
+                        .padding((config.elementPaddingDp * scaleFactor).dp)
                         .then(dragCueModifier(activeDragTarget == "battery"))
                         .then(
                             if (allowElementDrag) {
@@ -478,20 +481,24 @@ fun CoverScreenPreview(
                         color = Color(config.batteryColor),
                         fontSizeSp = (config.batterySizeSp * scaleFactor * 1.1f).coerceIn(8f, 18f),
                         fontFamily = battFontFamily,
+                        gapDp = (config.batteryGapDp * scaleFactor * 1.4f).coerceIn(1f, 16f),
                         scaleFactor = scaleFactor
                     )
                 }
             }
 
-            // 6. Floating Draggable Shortcut Buttons
+            // 6. Floating Draggable Shortcut Buttons (with 3-10s hold circular loading ring!)
+            val scMarginDp = (config.contentMarginDp * scaleFactor * 1.4f).coerceIn(4f, 28f)
             if (config.button1Enabled) {
                 DraggableFloatingShortcut(
                     icon = config.button1Icon,
                     corner = config.button1Corner,
                     sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
+                    marginDp = scMarginDp,
                     opacity = config.button1Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     holdToOpen = config.shortcutHoldToOpen,
+                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong(),
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(1) },
                     onHint = { onShortcutHint?.invoke(1) }
@@ -502,9 +509,11 @@ fun CoverScreenPreview(
                     icon = config.button2Icon,
                     corner = config.button2Corner,
                     sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
+                    marginDp = scMarginDp,
                     opacity = config.button2Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     holdToOpen = config.shortcutHoldToOpen,
+                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong(),
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(2) },
                     onHint = { onShortcutHint?.invoke(2) }
@@ -746,6 +755,7 @@ private fun BatteryIndicatorView(
     color: Color,
     fontSizeSp: Float,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
+    gapDp: Float,
     scaleFactor: Float
 ) {
     val label = if (battery.isCharging) "${battery.level}% ⚡" else "${battery.level}%"
@@ -758,12 +768,12 @@ private fun BatteryIndicatorView(
                     tint = color,
                     modifier = Modifier.size((15f * scaleFactor * 1.3f).coerceIn(10f, 18f).dp)
                 )
-                Spacer(Modifier.width(3.dp))
+                Spacer(Modifier.width(gapDp.dp))
                 Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
             }
         }
         BatteryStyle.HORIZONTAL_BAR -> {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gapDp.dp)) {
                 Box(
                     modifier = Modifier
                         .width((66f * scaleFactor * 1.3f).coerceIn(36f, 80f).dp)
@@ -803,7 +813,7 @@ private fun BatteryIndicatorView(
                             .background(if (i <= activeCells) color else Color(0x40FFFFFF))
                     )
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(gapDp.dp))
                 Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -826,9 +836,11 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     icon: ShortcutIconType,
     corner: ButtonCorner,
     sizeDp: Float,
+    marginDp: Float,
     opacity: Float,
     dragThresholdPx: Float,
     holdToOpen: Boolean,
+    holdDurationMs: Long,
     interactive: Boolean,
     onLaunch: () -> Unit,
     onHint: () -> Unit
@@ -842,6 +854,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     var reachedThreshold by remember { mutableStateOf(false) }
 
     val nudgeScale = remember { Animatable(1f) }
+    val holdProgress = remember { Animatable(0f) }
     val scale by animateFloatAsState(
         targetValue = if (reachedThreshold) 1.28f else nudgeScale.value,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -856,77 +869,122 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     Box(
         modifier = Modifier
             .align(alignment)
-            .padding(12.dp)
+            .padding(marginDp.dp)
             .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
             .scale(scale)
-            .size(sizeDp.dp)
-            .alpha(opacity)
-            .clip(CircleShape)
-            .background(if (reachedThreshold) Color(0xCC7C3AED) else Color(0x661E293B))
-            .border(
-                width = if (reachedThreshold) 2.dp else 1.2.dp,
-                color = if (reachedThreshold) Color.White else Color(0x80FFFFFF),
-                shape = CircleShape
-            )
-            .then(
-                if (interactive) {
-                    Modifier
-                        .pointerInput(dragThresholdPx, holdToOpen) {
-                            detectTapGestures(
-                                onTap = {
-                                    onHint()
-                                    scope.launch {
-                                        nudgeScale.animateTo(1.18f, tween(90))
-                                        nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
-                                    }
-                                },
-                                onLongPress = if (holdToOpen) {
-                                    {
-                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        onLaunch()
-                                    }
-                                } else null
-                            )
-                        }
-                        .pointerInput(dragThresholdPx) {
-                            detectDragGestures(
-                                onDragEnd = {
-                                    if (reachedThreshold) onLaunch()
-                                    reachedThreshold = false
-                                    dragX = 0f
-                                    dragY = 0f
-                                },
-                                onDragCancel = {
-                                    reachedThreshold = false
-                                    dragX = 0f
-                                    dragY = 0f
-                                }
-                            ) { change, amount ->
-                                change.consume()
-                                dragX += amount.x
-                                dragY += amount.y
-                                val dist = hypot(dragX, dragY)
-                                val nowReached = dist >= dragThresholdPx
-                                if (nowReached && !reachedThreshold) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    val vib = context.getSystemService(Vibrator::class.java)
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        vib?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
-                                    }
-                                }
-                                reachedThreshold = nowReached
-                            }
-                        }
-                } else Modifier
-            ),
+            .size((sizeDp + 8f).dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = shortcutIconVector(icon),
-            contentDescription = icon.displayName,
-            tint = Color.White,
-            modifier = Modifier.size((sizeDp * 0.48f).dp)
-        )
+        // Circular Hold Loading Progress Ring around the floating button!
+        if (holdProgress.value > 0.01f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color(0x44FFFFFF),
+                    style = Stroke(width = 6f)
+                )
+                drawArc(
+                    color = Color(0xFFA78BFA),
+                    startAngle = -90f,
+                    sweepAngle = 360f * holdProgress.value,
+                    useCenter = false,
+                    style = Stroke(width = 6f, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .alpha(opacity)
+                .clip(CircleShape)
+                .background(if (reachedThreshold) Color(0xCC7C3AED) else Color(0x661E293B))
+                .border(
+                    width = if (reachedThreshold) 2.dp else 1.2.dp,
+                    color = if (reachedThreshold) Color.White else Color(0x80FFFFFF),
+                    shape = CircleShape
+                )
+                .then(
+                    if (interactive) {
+                        Modifier
+                            .pointerInput(dragThresholdPx, holdToOpen, holdDurationMs) {
+                                detectTapGestures(
+                                    onPress = {
+                                        if (holdToOpen) {
+                                            val job = scope.launch {
+                                                holdProgress.snapTo(0f)
+                                                holdProgress.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(holdDurationMs.toInt())
+                                                )
+                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                val vib = context.getSystemService(Vibrator::class.java)
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                    vib?.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+                                                }
+                                                onLaunch()
+                                                holdProgress.snapTo(0f)
+                                            }
+                                            tryAwaitRelease()
+                                            if (job.isActive) {
+                                                job.cancel()
+                                                scope.launch { holdProgress.snapTo(0f) }
+                                            }
+                                        } else {
+                                            tryAwaitRelease()
+                                        }
+                                    },
+                                    onTap = {
+                                        onHint()
+                                        scope.launch {
+                                            nudgeScale.animateTo(1.18f, tween(90))
+                                            nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
+                                        }
+                                    }
+                                )
+                            }
+                            .pointerInput(dragThresholdPx) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        scope.launch { holdProgress.snapTo(0f) }
+                                    },
+                                    onDragEnd = {
+                                        if (reachedThreshold) onLaunch()
+                                        reachedThreshold = false
+                                        dragX = 0f
+                                        dragY = 0f
+                                    },
+                                    onDragCancel = {
+                                        reachedThreshold = false
+                                        dragX = 0f
+                                        dragY = 0f
+                                    }
+                                ) { change, amount ->
+                                    change.consume()
+                                    dragX += amount.x
+                                    dragY += amount.y
+                                    val dist = hypot(dragX, dragY)
+                                    val nowReached = dist >= dragThresholdPx
+                                    if (nowReached && !reachedThreshold) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        val vib = context.getSystemService(Vibrator::class.java)
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            vib?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
+                                        }
+                                    }
+                                    reachedThreshold = nowReached
+                                }
+                            }
+                    } else Modifier
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = shortcutIconVector(icon),
+                contentDescription = icon.displayName,
+                tint = Color.White,
+                modifier = Modifier.size((sizeDp * 0.48f).dp)
+            )
+        }
     }
 }
 

@@ -33,11 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jsuyog.zflipcoverwidget.data.BatteryState
 import com.jsuyog.zflipcoverwidget.data.BatteryStyle
-import com.jsuyog.zflipcoverwidget.data.ClockFontOption
 import com.jsuyog.zflipcoverwidget.data.OpeningAnimation
 import com.jsuyog.zflipcoverwidget.data.WidgetConfig
 import com.jsuyog.zflipcoverwidget.ui.components.ColorPalettePicker
 import com.jsuyog.zflipcoverwidget.ui.components.CoverScreenPreview
+import com.jsuyog.zflipcoverwidget.ui.components.FontDropdownPicker
 import com.jsuyog.zflipcoverwidget.ui.components.GlassCard
 import com.jsuyog.zflipcoverwidget.ui.components.LabeledSlider
 import com.jsuyog.zflipcoverwidget.ui.components.PrimaryActionButton
@@ -64,7 +64,7 @@ fun ClockStudioScreen(
     onApply: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
-    val tabs = listOf("Time", "Date", "Batt", "Pos", "Anim")
+    val tabs = listOf("Time", "Date", "Batt", "Pos", "Space", "Anim")
     var selectedTab by remember { mutableIntStateOf(0) }
     var animReplay by remember { mutableIntStateOf(0) }
 
@@ -85,7 +85,7 @@ fun ClockStudioScreen(
             onBack = onBack
         )
 
-        // PINNED preview (outside verticalScroll so drags never get stolen by scrolling!)
+        // PINNED preview
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,13 +108,13 @@ fun ClockStudioScreen(
                         }
                     }
                 },
-                modifier = Modifier.height(215.dp)
+                modifier = Modifier.height(210.dp)
             )
         }
 
         Spacer(Modifier.height(10.dp))
 
-        // Compact 5 Tabs
+        // Compact 6 Tabs
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -123,7 +123,7 @@ fun ClockStudioScreen(
                 .background(SurfaceCard)
                 .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
                 .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             tabs.forEachIndexed { idx, title ->
                 val active = idx == selectedTab
@@ -139,7 +139,7 @@ fun ClockStudioScreen(
                     Text(
                         title,
                         color = if (active) Color.White else TextSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -148,7 +148,6 @@ fun ClockStudioScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Compact scrollable controls area
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -158,105 +157,64 @@ fun ClockStudioScreen(
             GlassCard(paddingDp = 12) {
                 when (selectedTab) {
                     0 -> {
-                        // Time Tab
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            ClockFontOption.entries.forEach { font ->
-                                val active = config.timeFont == font
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) AccentViolet else SurfaceElevated)
-                                        .clickable {
-                                            if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
-                                                fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*"))
-                                            } else {
-                                                onUpdate { it.copy(timeFont = font) }
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
-                                            config.customFontName
-                                        } else font.displayName,
-                                        color = if (active) Color.White else TextPrimary,
-                                        fontSize = 11.5.sp
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
+                        // Time Tab with Font Dropdown
+                        FontDropdownPicker(
+                            selected = config.timeFont,
+                            customFontName = config.customFontName,
+                            customFontPath = config.customFontPath,
+                            onSelect = { font -> onUpdate { it.copy(timeFont = font) } },
+                            onImportCustom = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "Import custom TTF / OTF",
                             color = AccentVioletLight,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clickable { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
                                 .padding(vertical = 2.dp)
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Size", "${config.timeSizeSp.roundToInt()}px", config.timeSizeSp, 28f..92f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeSizeSp = v) }
+                            }
+                            LabeledSlider("Opacity", "${(config.timeOpacity * 100).roundToInt()}%", config.timeOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeOpacity = v) }
+                            }
+                        }
                         Spacer(Modifier.height(4.dp))
-                        LabeledSlider("Size", "${config.timeSizeSp.roundToInt()}px", config.timeSizeSp, 28f..92f) { v ->
-                            onUpdate { it.copy(timeSizeSp = v) }
-                        }
-                        LabeledSlider("Opacity", "${(config.timeOpacity * 100).roundToInt()}%", config.timeOpacity, 0.2f..1f) { v ->
-                            onUpdate { it.copy(timeOpacity = v) }
-                        }
-                        Spacer(Modifier.height(2.dp))
                         ColorPalettePicker(config.timeColor) { hex ->
                             onUpdate { it.copy(timeColor = hex) }
                         }
                     }
 
                     1 -> {
-                        // Date Tab (with font selector!)
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            ClockFontOption.entries.forEach { font ->
-                                val active = config.dateFont == font
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) AccentViolet else SurfaceElevated)
-                                        .clickable {
-                                            if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
-                                                fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*"))
-                                            } else {
-                                                onUpdate { it.copy(dateFont = font) }
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
-                                            config.customFontName
-                                        } else font.displayName,
-                                        color = if (active) Color.White else TextPrimary,
-                                        fontSize = 11.5.sp
-                                    )
-                                }
+                        // Date Tab with Font Dropdown
+                        FontDropdownPicker(
+                            selected = config.dateFont,
+                            customFontName = config.customFontName,
+                            customFontPath = config.customFontPath,
+                            onSelect = { font -> onUpdate { it.copy(dateFont = font) } },
+                            onImportCustom = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Size", "${config.dateSizeSp.roundToInt()}px", config.dateSizeSp, 10f..28f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateSizeSp = v) }
+                            }
+                            LabeledSlider("Opacity", "${(config.dateOpacity * 100).roundToInt()}%", config.dateOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateOpacity = v) }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        LabeledSlider("Size", "${config.dateSizeSp.roundToInt()}px", config.dateSizeSp, 10f..28f) { v ->
-                            onUpdate { it.copy(dateSizeSp = v) }
-                        }
-                        LabeledSlider("Opacity", "${(config.dateOpacity * 100).roundToInt()}%", config.dateOpacity, 0.2f..1f) { v ->
-                            onUpdate { it.copy(dateOpacity = v) }
-                        }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.dateColor) { hex ->
                             onUpdate { it.copy(dateColor = hex) }
                         }
                     }
 
                     2 -> {
-                        // Battery Tab (with style + font selector!)
+                        // Battery Tab with Style chips + Font Dropdown
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -268,48 +226,28 @@ fun ClockStudioScreen(
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(if (active) AccentViolet else SurfaceElevated)
                                         .clickable { onUpdate { it.copy(batteryStyle = style) } }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) {
-                                    Text(style.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.5.sp)
+                                    Text(style.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.sp)
                                 }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            ClockFontOption.entries.forEach { font ->
-                                val active = config.batteryFont == font
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) AccentViolet else SurfaceElevated)
-                                        .clickable {
-                                            if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
-                                                fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*"))
-                                            } else {
-                                                onUpdate { it.copy(batteryFont = font) }
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
-                                            config.customFontName
-                                        } else font.displayName,
-                                        color = if (active) Color.White else TextPrimary,
-                                        fontSize = 11.5.sp
-                                    )
-                                }
+                        FontDropdownPicker(
+                            selected = config.batteryFont,
+                            customFontName = config.customFontName,
+                            customFontPath = config.customFontPath,
+                            onSelect = { font -> onUpdate { it.copy(batteryFont = font) } },
+                            onImportCustom = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Size", "${config.batterySizeSp.roundToInt()}px", config.batterySizeSp, 9f..22f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batterySizeSp = v) }
                             }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        LabeledSlider("Size", "${config.batterySizeSp.roundToInt()}px", config.batterySizeSp, 9f..22f) { v ->
-                            onUpdate { it.copy(batterySizeSp = v) }
-                        }
-                        LabeledSlider("Opacity", "${(config.batteryOpacity * 100).roundToInt()}%", config.batteryOpacity, 0.2f..1f) { v ->
-                            onUpdate { it.copy(batteryOpacity = v) }
+                            LabeledSlider("Opacity", "${(config.batteryOpacity * 100).roundToInt()}%", config.batteryOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryOpacity = v) }
+                            }
                         }
                         ColorPalettePicker(config.batteryColor) { hex ->
                             onUpdate { it.copy(batteryColor = hex) }
@@ -317,7 +255,7 @@ fun ClockStudioScreen(
                     }
 
                     3 -> {
-                        // Position Tab: Time, Date, AND Battery X/Y side by side!
+                        // Position Tab
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LabeledSlider("Time X", "${(config.timeOffsetX * 100).roundToInt()}%", config.timeOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(timeOffsetX = v) }
@@ -345,14 +283,40 @@ fun ClockStudioScreen(
                         Spacer(Modifier.height(4.dp))
                         SecondaryActionButton(
                             text = "Snap All to Center",
-                            onClick = {
-                                onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                            onClick = { onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) } },
+                            modifier = Modifier.fillMaxWidth().height(40.dp)
                         )
                     }
 
                     4 -> {
+                        // Space Tab: Padding, Margin, Line Height, Letter Gaps, Battery Gap
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Line Height", "${String.format("%.2f", config.timeLineHeight)}x", config.timeLineHeight, 0.70f..1.40f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeLineHeight = v) }
+                            }
+                            LabeledSlider("Time Gap", "${String.format("%.2f", config.timeLetterSpacing)}", config.timeLetterSpacing, -0.06f..0.24f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeLetterSpacing = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Date Gap", "${String.format("%.2f", config.dateLetterSpacing)}", config.dateLetterSpacing, -0.04f..0.20f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateLetterSpacing = v) }
+                            }
+                            LabeledSlider("Batt Gap", "${config.batteryGapDp.roundToInt()}dp", config.batteryGapDp, 1f..16f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryGapDp = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Padding", "${config.elementPaddingDp.roundToInt()}dp", config.elementPaddingDp, 0f..20f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(elementPaddingDp = v) }
+                            }
+                            LabeledSlider("Margin", "${config.contentMarginDp.roundToInt()}dp", config.contentMarginDp, 4f..28f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(contentMarginDp = v) }
+                            }
+                        }
+                    }
+
+                    5 -> {
                         // Animation Tab
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -382,7 +346,7 @@ fun ClockStudioScreen(
                         SecondaryActionButton(
                             text = "Replay Animation",
                             onClick = { animReplay += 1 },
-                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                            modifier = Modifier.fillMaxWidth().height(40.dp)
                         )
                     }
                 }
