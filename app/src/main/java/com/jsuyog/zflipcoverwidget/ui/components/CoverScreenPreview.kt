@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,13 +47,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,8 +76,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jsuyog.zflipcoverwidget.data.BatteryState
 import com.jsuyog.zflipcoverwidget.data.BatteryStyle
+import com.jsuyog.zflipcoverwidget.data.BgFitMode
 import com.jsuyog.zflipcoverwidget.data.ButtonCorner
 import com.jsuyog.zflipcoverwidget.data.CoverTheme
+import com.jsuyog.zflipcoverwidget.data.FrameEffect
+import com.jsuyog.zflipcoverwidget.data.GestureAction
 import com.jsuyog.zflipcoverwidget.data.OpeningAnimation
 import com.jsuyog.zflipcoverwidget.data.ShortcutIconType
 import com.jsuyog.zflipcoverwidget.data.StorageHelper
@@ -100,6 +105,7 @@ fun CoverScreenPreview(
     interactive: Boolean = true,
     showDeviceFrame: Boolean = true,
     allowElementDrag: Boolean = false,
+    liveBackgroundEdit: Boolean = true,
     animationTrigger: Int = 0,
     onElementDrag: ((target: String, offsetX: Float, offsetY: Float) -> Unit)? = null,
     onTimeDateTap: (() -> Unit)? = null,
@@ -109,10 +115,15 @@ fun CoverScreenPreview(
     onShortcutHint: ((slot: Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
-    val bgBitmap: Bitmap? = remember(config.hasCustomBackground, config.bgVersion) {
-        if (config.hasCustomBackground) StorageHelper.loadFlattenedBackground(context, 760) else null
+    // Load RAW image when live editing so zoom/rotate/pan/dim/border/frame update INSTANTLY!
+    val bgBitmap: Bitmap? = remember(config.hasCustomBackground, config.bgVersion, liveBackgroundEdit) {
+        if (!config.hasCustomBackground) null
+        else if (liveBackgroundEdit) {
+            StorageHelper.loadRawBackground(context) ?: StorageHelper.loadFlattenedBackground(context, 760)
+        } else {
+            StorageHelper.loadFlattenedBackground(context, 760) ?: StorageHelper.loadRawBackground(context)
+        }
     }
 
     val now = remember { Date() }
@@ -120,6 +131,12 @@ fun CoverScreenPreview(
     val minStr = remember { SimpleDateFormat("mm", Locale.getDefault()).format(now) }
     val timeText = "$hourStr:$minStr"
     val dateText = remember { SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now) }
+
+    // Keep latest offsets & callback inside pointerInput(Unit) so dragging NEVER cancels mid-gesture!
+    val latestConfig by rememberUpdatedState(config)
+    val latestOnDrag by rememberUpdatedState(onElementDrag)
+
+    var activeDragTarget by remember { mutableStateOf<String?>(null) }
 
     // Opening animation state
     val animProgress = remember { Animatable(1f) }
@@ -154,7 +171,7 @@ fun CoverScreenPreview(
     var lastTapTime by remember { mutableLongStateOf(0L) }
     LaunchedEffect(tapCount, lastTapTime) {
         if (tapCount == 2) {
-            if (config.tripleTapAction == com.jsuyog.zflipcoverwidget.data.GestureAction.NONE) {
+            if (config.tripleTapAction == GestureAction.NONE) {
                 onDoubleTap?.invoke()
                 tapCount = 0
             } else {
@@ -173,7 +190,7 @@ fun CoverScreenPreview(
         }
     }
 
-    val outerShape = RoundedCornerShape(if (showDeviceFrame) 28.dp else 20.dp)
+    val outerShape = RoundedCornerShape(if (showDeviceFrame) 24.dp else 18.dp)
 
     Box(
         modifier = modifier
@@ -183,15 +200,15 @@ fun CoverScreenPreview(
             .background(if (showDeviceFrame) Color(0xFF0A0C12) else Color.Transparent)
             .then(
                 if (showDeviceFrame) {
-                    Modifier.border(2.5.dp, Color(0xFF2D3348), outerShape)
+                    Modifier.border(2.dp, Color(0xFF2D3348), outerShape)
                 } else Modifier
             )
-            .padding(if (showDeviceFrame) 8.dp else 0.dp)
+            .padding(if (showDeviceFrame) 6.dp else 0.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .pointerInput(interactive, config.tripleTapAction) {
                     if (!interactive) return@pointerInput
                     detectTapGestures {
@@ -203,14 +220,14 @@ fun CoverScreenPreview(
         ) {
             val boxW = constraints.maxWidth.toFloat()
             val boxH = constraints.maxHeight.toFloat()
-            val scaleFactor = (boxW / 748f).coerceIn(0.28f, 1.15f)
+            val scaleFactor = (boxW / 748f).coerceIn(0.26f, 1.15f)
 
-            // 1. Background image or procedural dusk mountain wallpaper
+            // 1. Live Background Layer (supports instant edits!)
             if (bgBitmap != null) {
-                Image(
-                    bitmap = bgBitmap.asImageBitmap(),
-                    contentDescription = "Cover background",
-                    contentScale = ContentScale.Crop,
+                LiveStyledBackgroundImage(
+                    bitmap = bgBitmap,
+                    config = config,
+                    scaleFactor = scaleFactor,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -227,18 +244,17 @@ fun CoverScreenPreview(
                         .align(Alignment.Center)
                         .offset(y = (boxH * -0.02f).roundToInt().dp / LocalDensity.current.density)
                         .fillMaxWidth(0.76f)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(Color(0x521E293B))
-                        .border(1.dp, Color(0x45FFFFFF), RoundedCornerShape(20.dp))
-                        .padding(vertical = 22.dp, horizontal = 14.dp)
+                        .border(1.dp, Color(0x45FFFFFF), RoundedCornerShape(18.dp))
+                        .padding(vertical = 20.dp, horizontal = 14.dp)
                 ) {
-                    Spacer(Modifier.height(60.dp))
+                    Spacer(Modifier.height(54.dp))
                 }
             }
 
-            // 2. Center snap crosshair when dragging
-            var showSnapGuide by remember { mutableStateOf(false) }
-            if (allowElementDrag && showSnapGuide) {
+            // 2. Center snap crosshair while actively dragging
+            if (allowElementDrag && activeDragTarget != null) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawLine(
                         color = Color(0x99A78BFA),
@@ -246,10 +262,27 @@ fun CoverScreenPreview(
                         end = Offset(size.width / 2f, size.height),
                         strokeWidth = 2f
                     )
+                    drawLine(
+                        color = Color(0x66A78BFA),
+                        start = Offset(0f, size.height / 2f),
+                        end = Offset(size.width, size.height / 2f),
+                        strokeWidth = 1.5f
+                    )
                 }
             }
 
-            // 3. Analog Clock Dial if theme == ANALOG
+            // Helper modifier for drag outline cue
+            fun dragCueModifier(isActive: Boolean): Modifier = if (allowElementDrag) {
+                Modifier
+                    .border(
+                        width = if (isActive) 1.5.dp else 0.8.dp,
+                        color = if (isActive) Color(0xFFA78BFA) else Color(0x55FFFFFF),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            } else Modifier
+
+            // 3. Time Element (Analog dial or Digital)
             if (config.theme == CoverTheme.ANALOG && config.showTime) {
                 Box(
                     modifier = Modifier
@@ -262,11 +295,25 @@ fun CoverScreenPreview(
                         }
                         .alpha(config.timeOpacity * animAlpha)
                         .scale(animScale)
+                        .then(dragCueModifier(activeDragTarget == "time"))
                         .then(
-                            if (interactive && (config.showTime || config.showDate)) {
+                            if (allowElementDrag) {
                                 Modifier.pointerInput(Unit) {
-                                    detectTapGestures { onTimeDateTap?.invoke() }
+                                    detectDragGestures(
+                                        onDragStart = { activeDragTarget = "time" },
+                                        onDragEnd = { activeDragTarget = null },
+                                        onDragCancel = { activeDragTarget = null }
+                                    ) { change, drag ->
+                                        change.consume()
+                                        val c = latestConfig
+                                        var nx = (c.timeOffsetX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        val ny = (c.timeOffsetY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        if (abs(nx) < 0.03f) nx = 0f
+                                        latestOnDrag?.invoke("time", nx, ny)
+                                    }
                                 }
+                            } else if (interactive) {
+                                Modifier.pointerInput(Unit) { detectTapGestures { onTimeDateTap?.invoke() } }
                             } else Modifier
                         )
                 ) {
@@ -274,18 +321,17 @@ fun CoverScreenPreview(
                         batteryLevel = if (config.showBattery) battery.level else null,
                         dialColor = Color(config.timeColor),
                         ringColor = Color(config.batteryColor),
-                        sizeDp = (config.timeSizeSp * 2.2f * scaleFactor).coerceIn(58f, 165f)
+                        sizeDp = (config.timeSizeSp * 2.2f * scaleFactor).coerceIn(54f, 155f)
                     )
                 }
             } else if (config.showTime) {
-                // Digital Time Element
                 val timeFontFamily = resolveFontFamily(config.timeFont, config.customFontPath)
                 val timeFontWeight = resolveFontWeight(config.timeFont)
                 val neonGlow = config.theme == CoverTheme.NEON
                 val timeStyle = TextStyle(
                     fontFamily = timeFontFamily,
                     fontWeight = timeFontWeight,
-                    fontSize = (config.timeSizeSp * scaleFactor * 1.15f).coerceIn(18f, 82f).sp,
+                    fontSize = (config.timeSizeSp * scaleFactor * 1.15f).coerceIn(18f, 76f).sp,
                     color = Color(config.timeColor),
                     letterSpacing = if (config.theme == CoverTheme.NEON) 2.sp else (-1).sp,
                     shadow = Shadow(
@@ -306,27 +352,25 @@ fun CoverScreenPreview(
                         }
                         .alpha(config.timeOpacity * animAlpha)
                         .scale(animScale)
+                        .then(dragCueModifier(activeDragTarget == "time"))
                         .then(
-                            if (allowElementDrag && onElementDrag != null) {
-                                Modifier.pointerInput(config.timeOffsetX, config.timeOffsetY) {
-                                    var curX = config.timeOffsetX
-                                    var curY = config.timeOffsetY
+                            if (allowElementDrag) {
+                                Modifier.pointerInput(Unit) {
                                     detectDragGestures(
-                                        onDragStart = { showSnapGuide = true },
-                                        onDragEnd = { showSnapGuide = false },
-                                        onDragCancel = { showSnapGuide = false }
+                                        onDragStart = { activeDragTarget = "time" },
+                                        onDragEnd = { activeDragTarget = null },
+                                        onDragCancel = { activeDragTarget = null }
                                     ) { change, drag ->
                                         change.consume()
-                                        curX = (curX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        curY = (curY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        if (abs(curX) < 0.04f) curX = 0f
-                                        onElementDrag("time", curX, curY)
+                                        val c = latestConfig
+                                        var nx = (c.timeOffsetX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        val ny = (c.timeOffsetY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        if (abs(nx) < 0.03f) nx = 0f
+                                        latestOnDrag?.invoke("time", nx, ny)
                                     }
                                 }
                             } else if (interactive) {
-                                Modifier.pointerInput(Unit) {
-                                    detectTapGestures { onTimeDateTap?.invoke() }
-                                }
+                                Modifier.pointerInput(Unit) { detectTapGestures { onTimeDateTap?.invoke() } }
                             } else Modifier
                         )
                 ) {
@@ -343,14 +387,12 @@ fun CoverScreenPreview(
                                 FlipDigitCard(minStr, Color(config.timeColor), scaleFactor)
                             }
                         }
-                        else -> {
-                            Text(displayedTime, style = timeStyle)
-                        }
+                        else -> Text(displayedTime, style = timeStyle)
                     }
                 }
             }
 
-            // 4. Date Element
+            // 4. Date Element (smooth drag using pointerInput(Unit)!)
             if (config.showDate) {
                 val dateFontFamily = resolveFontFamily(config.dateFont, config.customFontPath)
                 Box(
@@ -363,27 +405,25 @@ fun CoverScreenPreview(
                             )
                         }
                         .alpha(config.dateOpacity * animAlpha)
+                        .then(dragCueModifier(activeDragTarget == "date"))
                         .then(
-                            if (allowElementDrag && onElementDrag != null) {
-                                Modifier.pointerInput(config.dateOffsetX, config.dateOffsetY) {
-                                    var curX = config.dateOffsetX
-                                    var curY = config.dateOffsetY
+                            if (allowElementDrag) {
+                                Modifier.pointerInput(Unit) {
                                     detectDragGestures(
-                                        onDragStart = { showSnapGuide = true },
-                                        onDragEnd = { showSnapGuide = false },
-                                        onDragCancel = { showSnapGuide = false }
+                                        onDragStart = { activeDragTarget = "date" },
+                                        onDragEnd = { activeDragTarget = null },
+                                        onDragCancel = { activeDragTarget = null }
                                     ) { change, drag ->
                                         change.consume()
-                                        curX = (curX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        curY = (curY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        if (abs(curX) < 0.04f) curX = 0f
-                                        onElementDrag("date", curX, curY)
+                                        val c = latestConfig
+                                        var nx = (c.dateOffsetX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        val ny = (c.dateOffsetY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        if (abs(nx) < 0.03f) nx = 0f
+                                        latestOnDrag?.invoke("date", nx, ny)
                                     }
                                 }
                             } else if (interactive) {
-                                Modifier.pointerInput(Unit) {
-                                    detectTapGestures { onTimeDateTap?.invoke() }
-                                }
+                                Modifier.pointerInput(Unit) { detectTapGestures { onTimeDateTap?.invoke() } }
                             } else Modifier
                         )
                 ) {
@@ -391,7 +431,7 @@ fun CoverScreenPreview(
                         text = dateText,
                         style = TextStyle(
                             fontFamily = dateFontFamily,
-                            fontSize = (config.dateSizeSp * scaleFactor * 1.15f).coerceIn(8f, 26f).sp,
+                            fontSize = (config.dateSizeSp * scaleFactor * 1.15f).coerceIn(8f, 24f).sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(config.dateColor),
                             shadow = Shadow(color = Color(0x88000000), offset = Offset(0f, 1f), blurRadius = 6f)
@@ -400,7 +440,7 @@ fun CoverScreenPreview(
                 }
             }
 
-            // 5. Battery Element (skip separate badge if Analog already drew ring around dial and style is RING)
+            // 5. Battery Element (ALWAYS draggable when visible & not baked into Analog dial ring!)
             if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
                 Box(
                     modifier = Modifier
@@ -412,21 +452,21 @@ fun CoverScreenPreview(
                             )
                         }
                         .alpha(config.batteryOpacity * animAlpha)
+                        .then(dragCueModifier(activeDragTarget == "battery"))
                         .then(
-                            if (allowElementDrag && onElementDrag != null) {
-                                Modifier.pointerInput(config.batteryOffsetX, config.batteryOffsetY) {
-                                    var curX = config.batteryOffsetX
-                                    var curY = config.batteryOffsetY
+                            if (allowElementDrag) {
+                                Modifier.pointerInput(Unit) {
                                     detectDragGestures(
-                                        onDragStart = { showSnapGuide = true },
-                                        onDragEnd = { showSnapGuide = false },
-                                        onDragCancel = { showSnapGuide = false }
+                                        onDragStart = { activeDragTarget = "battery" },
+                                        onDragEnd = { activeDragTarget = null },
+                                        onDragCancel = { activeDragTarget = null }
                                     ) { change, drag ->
                                         change.consume()
-                                        curX = (curX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        curY = (curY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
-                                        if (abs(curX) < 0.04f) curX = 0f
-                                        onElementDrag("battery", curX, curY)
+                                        val c = latestConfig
+                                        var nx = (c.batteryOffsetX + drag.x / (boxW * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        val ny = (c.batteryOffsetY + drag.y / (boxH * 0.45f)).coerceIn(-0.85f, 0.85f)
+                                        if (abs(nx) < 0.03f) nx = 0f
+                                        latestOnDrag?.invoke("battery", nx, ny)
                                     }
                                 }
                             } else Modifier
@@ -436,7 +476,7 @@ fun CoverScreenPreview(
                         battery = battery,
                         style = config.batteryStyle,
                         color = Color(config.batteryColor),
-                        fontSizeSp = (config.batterySizeSp * scaleFactor * 1.1f).coerceIn(8f, 20f),
+                        fontSizeSp = (config.batterySizeSp * scaleFactor * 1.1f).coerceIn(8f, 18f),
                         scaleFactor = scaleFactor
                     )
                 }
@@ -447,7 +487,7 @@ fun CoverScreenPreview(
                 DraggableFloatingShortcut(
                     icon = config.button1Icon,
                     corner = config.button1Corner,
-                    sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(26f, 54f),
+                    sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
                     opacity = config.button1Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     interactive = interactive && !allowElementDrag,
@@ -459,7 +499,7 @@ fun CoverScreenPreview(
                 DraggableFloatingShortcut(
                     icon = config.button2Icon,
                     corner = config.button2Corner,
-                    sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(26f, 54f),
+                    sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
                     opacity = config.button2Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     interactive = interactive && !allowElementDrag,
@@ -470,7 +510,140 @@ fun CoverScreenPreview(
 
             // 7. Authentic Galaxy Z Flip dual camera cutout notch at top-left
             if (showDeviceFrame) {
-                ZFlipCameraCutoutOverlay(scaleFactor = scaleFactor)
+                ZFlipCameraCutoutOverlay()
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveStyledBackgroundImage(
+    bitmap: Bitmap,
+    config: WidgetConfig,
+    scaleFactor: Float,
+    modifier: Modifier = Modifier
+) {
+    val cornerDp = if (config.bgFrameEffect == FrameEffect.SHAPED_CUTOUT) {
+        (56f * scaleFactor).dp
+    } else {
+        (config.bgCornerRadiusDp * scaleFactor).dp
+    }
+
+    val outerBg = when (config.bgFrameEffect) {
+        FrameEffect.POLAROID -> Color(0xFFF5F5F4)
+        FrameEffect.FILM_STRIP -> Color(0xFF111318)
+        else -> Color(0xFF0D0F18)
+    }
+
+    val padStart = when (config.bgFrameEffect) {
+        FrameEffect.POLAROID -> (18f * scaleFactor).dp
+        FrameEffect.FILM_STRIP -> (30f * scaleFactor).dp
+        FrameEffect.SOFT_GLOW, FrameEffect.SHAPED_CUTOUT -> (12f * scaleFactor).dp
+        FrameEffect.LAYERED_PHOTO -> (20f * scaleFactor).dp
+        FrameEffect.NONE -> 0.dp
+    }
+    val padBottom = if (config.bgFrameEffect == FrameEffect.POLAROID) (56f * scaleFactor).dp else padStart
+    val padTop = if (config.bgFrameEffect == FrameEffect.POLAROID) (18f * scaleFactor).dp else padStart
+
+    Box(
+        modifier = modifier
+            .background(outerBg)
+    ) {
+        // Film strip sprocket holes
+        if (config.bgFrameEffect == FrameEffect.FILM_STRIP) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val holeW = size.width * 0.04f
+                val holeH = size.height * 0.055f
+                var y = size.height * 0.05f
+                while (y < size.height * 0.92f) {
+                    drawRoundRect(
+                        color = Color(0xFFE5E7EB),
+                        topLeft = Offset(size.width * 0.02f, y),
+                        size = Size(holeW, holeH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFE5E7EB),
+                        topLeft = Offset(size.width * 0.94f, y),
+                        size = Size(holeW, holeH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+                    )
+                    y += size.height * 0.11f
+                }
+            }
+        }
+
+        // Layered photo stacked accent cards
+        if (config.bgFrameEffect == FrameEffect.LAYERED_PHOTO) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padStart)
+                    .graphicsLayer { rotationZ = -5f }
+                    .clip(RoundedCornerShape(cornerDp))
+                    .background(Color(0x558B5CF6))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padStart)
+                    .graphicsLayer { rotationZ = 4f }
+                    .clip(RoundedCornerShape(cornerDp))
+                    .background(Color(0x4538BDF8))
+            )
+        }
+
+        val borderAlpha = config.bgBorderOpacity.coerceIn(0f, 1f)
+        val borderColor = Color(config.bgBorderColor).copy(alpha = borderAlpha)
+        val borderWidthDp = (config.bgBorderWidthDp * scaleFactor).dp
+
+        // Actual photo with instant zoom / rotate / pan / opacity / dimming!
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
+                .then(
+                    if (config.bgFrameEffect == FrameEffect.SOFT_GLOW) {
+                        Modifier.border(
+                            width = (4f * scaleFactor).dp,
+                            color = Color(0xAA8B5CF6),
+                            shape = RoundedCornerShape(cornerDp)
+                        )
+                    } else Modifier
+                )
+                .clip(RoundedCornerShape(cornerDp))
+                .then(
+                    if (config.bgBorderWidthDp > 0.5f) {
+                        Modifier.border(borderWidthDp, borderColor, RoundedCornerShape(cornerDp))
+                    } else Modifier
+                )
+        ) {
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Cover background",
+                contentScale = if (config.bgFitMode == BgFitMode.FILL) ContentScale.Crop else ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = config.bgZoom
+                        scaleY = config.bgZoom
+                        rotationZ = config.bgRotation
+                        translationX = config.bgPanX * w * 0.45f
+                        translationY = config.bgPanY * h * 0.45f
+                        alpha = config.bgOpacity.coerceIn(0.1f, 1f)
+                    }
+            )
+
+            // Live dimming scrim
+            if (config.bgDimming > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = config.bgDimming.coerceIn(0f, 0.85f)))
+                )
             }
         }
     }
@@ -512,15 +685,9 @@ private fun AnalogClockDial(
         val r = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
 
-        // Outer subtle dial circle
         drawCircle(color = Color(0x440D0F18), radius = r)
-        drawCircle(
-            color = dialColor.copy(alpha = 0.35f),
-            radius = r,
-            style = Stroke(width = 2.5f)
-        )
+        drawCircle(color = dialColor.copy(alpha = 0.35f), radius = r, style = Stroke(width = 2.5f))
 
-        // Battery progress ring around dial
         if (batteryLevel != null) {
             val sweep = 360f * (batteryLevel.coerceIn(0, 100) / 100f)
             drawArc(
@@ -532,7 +699,6 @@ private fun AnalogClockDial(
             )
         }
 
-        // Hour ticks
         for (i in 0 until 12) {
             val angle = (i * 30 - 90) * PI / 180.0
             val startR = r * 0.80f
@@ -546,11 +712,9 @@ private fun AnalogClockDial(
             )
         }
 
-        // Hands (static 09:41 look matching design reference or current time)
         val cal = java.util.Calendar.getInstance()
         val hour = cal.get(java.util.Calendar.HOUR)
         val minute = cal.get(java.util.Calendar.MINUTE)
-
         val hourAngle = ((hour + minute / 60f) * 30f - 90f) * PI / 180.0
         val minAngle = (minute * 6f - 90f) * PI / 180.0
 
@@ -606,7 +770,7 @@ private fun BatteryIndicatorView(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(battery.level.coerceIn(0, 100) / 100f)
-                            .fillMaxSize()
+                            .fillMaxHeight()
                             .background(color)
                     )
                 }
@@ -687,7 +851,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     Box(
         modifier = Modifier
             .align(alignment)
-            .padding(14.dp)
+            .padding(12.dp)
             .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
             .scale(scale)
             .size(sizeDp.dp)
@@ -714,9 +878,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
                         .pointerInput(dragThresholdPx) {
                             detectDragGestures(
                                 onDragEnd = {
-                                    if (reachedThreshold) {
-                                        onLaunch()
-                                    }
+                                    if (reachedThreshold) onLaunch()
                                     reachedThreshold = false
                                     dragX = 0f
                                     dragY = 0f
@@ -756,7 +918,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
 }
 
 @Composable
-private fun ZFlipCameraCutoutOverlay(scaleFactor: Float) {
+private fun ZFlipCameraCutoutOverlay() {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val barWidth = size.width * 0.34f
         val barHeight = size.height * 0.16f
@@ -769,22 +931,19 @@ private fun ZFlipCameraCutoutOverlay(scaleFactor: Float) {
         }
         drawPath(path = path, color = Color(0xFF0A0C12))
 
-        val r = (barHeight * 0.28f)
+        val r = barHeight * 0.28f
         val cy = barHeight * 0.48f
         val cx1 = barWidth * 0.24f
         val cx2 = barWidth * 0.56f
 
-        // Lens 1
         drawCircle(color = Color(0xFF1F2937), radius = r * 1.18f, center = Offset(cx1, cy))
         drawCircle(color = Color(0xFF090D16), radius = r * 0.9f, center = Offset(cx1, cy))
         drawCircle(color = Color(0xFF334155), radius = r * 0.28f, center = Offset(cx1 - r * 0.2f, cy - r * 0.2f))
 
-        // Lens 2
         drawCircle(color = Color(0xFF1F2937), radius = r * 1.18f, center = Offset(cx2, cy))
         drawCircle(color = Color(0xFF090D16), radius = r * 0.9f, center = Offset(cx2, cy))
         drawCircle(color = Color(0xFF334155), radius = r * 0.28f, center = Offset(cx2 - r * 0.2f, cy - r * 0.2f))
 
-        // LED flash dot
         drawCircle(color = Color(0xFFE2E8F0), radius = r * 0.30f, center = Offset(barWidth * 0.80f, cy))
     }
 }
@@ -795,19 +954,11 @@ private fun DefaultMountainDuskWallpaper(dimming: Float, modifier: Modifier = Mo
         val w = size.width
         val h = size.height
 
-        // Twilight sky gradient
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFF1B2444),
-                    Color(0xFF3A3C6E),
-                    Color(0xFF6B4C7A),
-                    Color(0xFF1E293B)
-                )
+                colors = listOf(Color(0xFF1B2444), Color(0xFF3A3C6E), Color(0xFF6B4C7A), Color(0xFF1E293B))
             )
         )
-
-        // Soft glowing horizon
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(Color(0x55F9A8D4), Color.Transparent),
@@ -817,8 +968,6 @@ private fun DefaultMountainDuskWallpaper(dimming: Float, modifier: Modifier = Mo
             topLeft = Offset(0f, h * 0.25f),
             size = Size(w, h * 0.65f)
         )
-
-        // Far mountain ridge
         val farMountain = Path().apply {
             moveTo(0f, h * 0.72f)
             lineTo(w * 0.18f, h * 0.57f)
@@ -833,7 +982,6 @@ private fun DefaultMountainDuskWallpaper(dimming: Float, modifier: Modifier = Mo
         }
         drawPath(farMountain, color = Color(0xFF282D4F))
 
-        // Highlight snow facet
         val snowFacet = Path().apply {
             moveTo(w * 0.56f, h * 0.49f)
             lineTo(w * 0.64f, h * 0.59f)
@@ -843,7 +991,6 @@ private fun DefaultMountainDuskWallpaper(dimming: Float, modifier: Modifier = Mo
         }
         drawPath(snowFacet, color = Color(0x55E2E8F0))
 
-        // Foreground ridge
         val nearMountain = Path().apply {
             moveTo(0f, h * 0.80f)
             lineTo(w * 0.22f, h * 0.69f)
@@ -856,7 +1003,6 @@ private fun DefaultMountainDuskWallpaper(dimming: Float, modifier: Modifier = Mo
         }
         drawPath(nearMountain, color = Color(0xFF111625))
 
-        // Dimming scrim
         if (dimming > 0f) {
             drawRect(color = Color.Black.copy(alpha = dimming.coerceIn(0f, 0.8f)))
         }

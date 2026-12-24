@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,7 @@ import com.jsuyog.zflipcoverwidget.ui.components.StudioTopBar
 import com.jsuyog.zflipcoverwidget.ui.theme.AccentViolet
 import com.jsuyog.zflipcoverwidget.ui.theme.BgDark
 import com.jsuyog.zflipcoverwidget.ui.theme.BorderSubtle
+import com.jsuyog.zflipcoverwidget.ui.theme.SurfaceCard
 import com.jsuyog.zflipcoverwidget.ui.theme.SurfaceElevated
 import com.jsuyog.zflipcoverwidget.ui.theme.TextPrimary
 import com.jsuyog.zflipcoverwidget.ui.theme.TextSecondary
@@ -66,6 +70,9 @@ fun BackgroundStudioScreen(
         if (uri != null) onPickPhoto(uri)
     }
 
+    val tabs = listOf("Adjust", "Frame", "Border")
+    var selectedTab by remember { mutableIntStateOf(0) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -73,9 +80,61 @@ fun BackgroundStudioScreen(
     ) {
         StudioTopBar(
             title = "Background Studio",
-            subtitle = "Photo stays strictly on-device & flattened for speed",
+            subtitle = "Live edits apply instantly • tap Save BG to flatten",
             onBack = onBack
         )
+
+        // PINNED live preview (liveBackgroundEdit = true renders raw photo with real-time transforms!)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                liveBackgroundEdit = true,
+                modifier = Modifier.height(215.dp)
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Compact 3 Tabs so user barely needs to scroll!
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(SurfaceCard)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            tabs.forEachIndexed { idx, title ->
+                val active = idx == selectedTab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (active) AccentViolet else Color.Transparent)
+                        .clickable { selectedTab = idx }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        title,
+                        color = if (active) Color.White else TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
 
         Column(
             modifier = Modifier
@@ -83,127 +142,127 @@ fun BackgroundStudioScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .align(Alignment.CenterHorizontally)
-            )
+            GlassCard(paddingDp = 12) {
+                when (selectedTab) {
+                    0 -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BgFitMode.entries.forEach { mode ->
+                                val active = config.bgFitMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) AccentViolet else SurfaceElevated)
+                                        .clickable { onUpdate { it.copy(bgFitMode = mode) } }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(mode.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Dimming", "${(config.bgDimming * 100).roundToInt()}%", config.bgDimming, 0f..0.75f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgDimming = v) }
+                            }
+                            LabeledSlider("Opacity", "${(config.bgOpacity * 100).roundToInt()}%", config.bgOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgOpacity = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Zoom", "${String.format("%.2f", config.bgZoom)}x", config.bgZoom, 0.6f..2.5f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgZoom = v) }
+                            }
+                            LabeledSlider("Rotate", "${config.bgRotation.roundToInt()}°", config.bgRotation, -180f..180f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgRotation = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Pan X", "${(config.bgPanX * 100).roundToInt()}%", config.bgPanX, -1f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgPanX = v) }
+                            }
+                            LabeledSlider("Pan Y", "${(config.bgPanY * 100).roundToInt()}%", config.bgPanY, -1f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgPanY = v) }
+                            }
+                        }
+                    }
 
-            Spacer(Modifier.height(14.dp))
+                    1 -> {
+                        Text("Original Frame Effects", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(8.dp))
+                        FrameEffect.entries.chunked(3).forEach { rowEffects ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowEffects.forEach { effect ->
+                                    val active = config.bgFrameEffect == effect
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (active) AccentViolet else SurfaceElevated)
+                                            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
+                                            .clickable { onUpdate { it.copy(bgFrameEffect = effect) } }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(effect.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-            GlassCard {
-                Text("Frame Effects", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FrameEffect.entries.forEach { effect ->
-                        val active = config.bgFrameEffect == effect
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) AccentViolet else SurfaceElevated)
-                                .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
-                                .clickable { onUpdate { it.copy(bgFrameEffect = effect) } }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(effect.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.5.sp)
+                    2 -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Width", "${config.bgBorderWidthDp.roundToInt()}dp", config.bgBorderWidthDp, 0f..16f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgBorderWidthDp = v) }
+                            }
+                            LabeledSlider("Radius", "${config.bgCornerRadiusDp.roundToInt()}dp", config.bgCornerRadiusDp, 0f..48f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgCornerRadiusDp = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Opacity", "${(config.bgBorderOpacity * 100).roundToInt()}%", config.bgBorderOpacity, 0.1f..1f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgBorderOpacity = v) }
+                            }
+                            LabeledSlider("Blur", "${config.bgBorderBlur.roundToInt()}dp", config.bgBorderBlur, 0f..18f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(bgBorderBlur = v) }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        ColorPalettePicker(config.bgBorderColor) { hex ->
+                            onUpdate { it.copy(bgBorderColor = hex) }
                         }
                     }
                 }
-
-                Spacer(Modifier.height(14.dp))
-
-                Text("Fit / Fill Mode", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BgFitMode.entries.forEach { mode ->
-                        val active = config.bgFitMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) AccentViolet else SurfaceElevated)
-                                .clickable { onUpdate { it.copy(bgFitMode = mode) } }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(mode.displayName, color = if (active) Color.White else TextPrimary, fontSize = 13.sp)
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                LabeledSlider("Image Dimming", "${(config.bgDimming * 100).roundToInt()}%", config.bgDimming, 0f..0.75f) { v ->
-                    onUpdate { it.copy(bgDimming = v) }
-                }
-                LabeledSlider("Image Opacity", "${(config.bgOpacity * 100).roundToInt()}%", config.bgOpacity, 0.2f..1f) { v ->
-                    onUpdate { it.copy(bgOpacity = v) }
-                }
-                LabeledSlider("Zoom", "${String.format("%.2f", config.bgZoom)}x", config.bgZoom, 0.6f..2.5f) { v ->
-                    onUpdate { it.copy(bgZoom = v) }
-                }
-                LabeledSlider("Rotate", "${config.bgRotation.roundToInt()}°", config.bgRotation, -180f..180f) { v ->
-                    onUpdate { it.copy(bgRotation = v) }
-                }
-                LabeledSlider("Pan X", "${(config.bgPanX * 100).roundToInt()}%", config.bgPanX, -1f..1f) { v ->
-                    onUpdate { it.copy(bgPanX = v) }
-                }
-                LabeledSlider("Pan Y", "${(config.bgPanY * 100).roundToInt()}%", config.bgPanY, -1f..1f) { v ->
-                    onUpdate { it.copy(bgPanY = v) }
-                }
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            GlassCard {
-                Text("Borders & Corner Radius", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                LabeledSlider("Border Width", "${config.bgBorderWidthDp.roundToInt()}dp", config.bgBorderWidthDp, 0f..16f) { v ->
-                    onUpdate { it.copy(bgBorderWidthDp = v) }
-                }
-                LabeledSlider("Corner Radius", "${config.bgCornerRadiusDp.roundToInt()}dp", config.bgCornerRadiusDp, 0f..48f) { v ->
-                    onUpdate { it.copy(bgCornerRadiusDp = v) }
-                }
-                LabeledSlider("Border Opacity", "${(config.bgBorderOpacity * 100).roundToInt()}%", config.bgBorderOpacity, 0.1f..1f) { v ->
-                    onUpdate { it.copy(bgBorderOpacity = v) }
-                }
-                LabeledSlider("Border Blur", "${config.bgBorderBlur.roundToInt()}dp", config.bgBorderBlur, 0f..18f) { v ->
-                    onUpdate { it.copy(bgBorderBlur = v) }
-                }
-                Text("Border Color", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                ColorPalettePicker(config.bgBorderColor) { hex ->
-                    onUpdate { it.copy(bgBorderColor = hex) }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SecondaryActionButton("Reset", onResetBackground)
+            SecondaryActionButton("Reset", onResetBackground, modifier = Modifier.height(46.dp))
             SecondaryActionButton(
                 text = "Upload",
                 onClick = {
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(46.dp)
             )
             PrimaryActionButton(
                 text = "Save BG",
                 icon = Icons.Rounded.PhotoLibrary,
                 onClick = onSaveBackground,
-                modifier = Modifier.weight(1.2f)
+                modifier = Modifier.weight(1.2f).height(46.dp)
             )
         }
     }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,6 +73,8 @@ fun ShortcutStudioScreen(
     onBack: (() -> Unit)? = null
 ) {
     var pickingForSlot by remember { mutableStateOf<Int?>(null) }
+    val tabs = listOf("Button 1", "Button 2", "Drag")
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -84,99 +87,114 @@ fun ShortcutStudioScreen(
             onBack = onBack
         )
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(SurfaceCard)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            tabs.forEachIndexed { idx, title ->
+                val active = idx == selectedTab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (active) AccentViolet else Color.Transparent)
+                        .clickable { selectedTab = idx }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(title, color = if (active) Color.White else TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            // Primary Button Card
-            GlassCard {
-                SettingToggleRow(
-                    title = "Enable Floating Button",
-                    subtitle = "Primary corner shortcut on cover screen",
-                    checked = config.button1Enabled,
-                    onCheckedChange = { on -> onUpdate { it.copy(button1Enabled = on) } }
-                )
+            GlassCard(paddingDp = 12) {
+                when (selectedTab) {
+                    0 -> {
+                        SettingToggleRow(
+                            title = "Enable Primary Button",
+                            subtitle = "Main corner shortcut on cover screen",
+                            checked = config.button1Enabled,
+                            onCheckedChange = { on -> onUpdate { it.copy(button1Enabled = on) } }
+                        )
+                        if (config.button1Enabled) {
+                            Spacer(Modifier.height(6.dp))
+                            AppPickerRow("Primary App", config.button1Label) { pickingForSlot = 1 }
+                            Spacer(Modifier.height(10.dp))
+                            IconTypeRow(config.button1Icon) { icon -> onUpdate { it.copy(button1Icon = icon) } }
+                            Spacer(Modifier.height(10.dp))
+                            CornerRow(config.button1Corner) { corner -> onUpdate { it.copy(button1Corner = corner) } }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledSlider("Size", "${config.button1SizeDp.roundToInt()}dp", config.button1SizeDp, 32f..64f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button1SizeDp = v) }
+                                }
+                                LabeledSlider("Opacity", "${(config.button1Opacity * 100).roundToInt()}%", config.button1Opacity, 0.3f..1f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button1Opacity = v) }
+                                }
+                            }
+                        }
+                    }
 
-                if (config.button1Enabled) {
-                    Spacer(Modifier.height(6.dp))
-                    AppPickerRow("Primary App", config.button1Label) { pickingForSlot = 1 }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Button Icon", color = TextSecondary, fontSize = 12.5.sp)
-                    Spacer(Modifier.height(6.dp))
-                    IconTypeRow(config.button1Icon) { icon ->
-                        onUpdate { it.copy(button1Icon = icon) }
+                    1 -> {
+                        SettingToggleRow(
+                            title = "Enable Second Button",
+                            subtitle = "Optional shortcut in opposite corner",
+                            checked = config.button2Enabled,
+                            onCheckedChange = { on -> onUpdate { it.copy(button2Enabled = on) } }
+                        )
+                        if (config.button2Enabled) {
+                            Spacer(Modifier.height(6.dp))
+                            AppPickerRow("Secondary App", config.button2Label) { pickingForSlot = 2 }
+                            Spacer(Modifier.height(10.dp))
+                            IconTypeRow(config.button2Icon) { icon -> onUpdate { it.copy(button2Icon = icon) } }
+                            Spacer(Modifier.height(10.dp))
+                            CornerRow(config.button2Corner) { corner -> onUpdate { it.copy(button2Corner = corner) } }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledSlider("Size", "${config.button2SizeDp.roundToInt()}dp", config.button2SizeDp, 32f..64f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button2SizeDp = v) }
+                                }
+                                LabeledSlider("Opacity", "${(config.button2Opacity * 100).roundToInt()}%", config.button2Opacity, 0.3f..1f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button2Opacity = v) }
+                                }
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    CornerRow(config.button1Corner) { corner ->
-                        onUpdate { it.copy(button1Corner = corner) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LabeledSlider("Button Size", "${config.button1SizeDp.roundToInt()}dp", config.button1SizeDp, 32f..64f) { v ->
-                        onUpdate { it.copy(button1SizeDp = v) }
-                    }
-                    LabeledSlider("Opacity", "${(config.button1Opacity * 100).roundToInt()}%", config.button1Opacity, 0.3f..1f) { v ->
-                        onUpdate { it.copy(button1Opacity = v) }
+
+                    else -> {
+                        Text("Drag Interaction", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Prevents pocket launches: dragging starts only on the button, grows & vibrates at threshold, and springs back if released early.",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LabeledSlider(
+                            label = "Drag Threshold",
+                            valueText = "${config.dragThresholdDp.roundToInt()}dp",
+                            value = config.dragThresholdDp,
+                            valueRange = 28f..96f
+                        ) { v ->
+                            onUpdate { it.copy(dragThresholdDp = v) }
+                        }
                     }
                 }
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Secondary Button Card
-            GlassCard {
-                SettingToggleRow(
-                    title = "Second Floating Button",
-                    subtitle = "Optional shortcut in the opposite corner",
-                    checked = config.button2Enabled,
-                    onCheckedChange = { on -> onUpdate { it.copy(button2Enabled = on) } }
-                )
-
-                if (config.button2Enabled) {
-                    Spacer(Modifier.height(6.dp))
-                    AppPickerRow("Secondary App", config.button2Label) { pickingForSlot = 2 }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Button Icon", color = TextSecondary, fontSize = 12.5.sp)
-                    Spacer(Modifier.height(6.dp))
-                    IconTypeRow(config.button2Icon) { icon ->
-                        onUpdate { it.copy(button2Icon = icon) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    CornerRow(config.button2Corner) { corner ->
-                        onUpdate { it.copy(button2Corner = corner) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LabeledSlider("Button Size", "${config.button2SizeDp.roundToInt()}dp", config.button2SizeDp, 32f..64f) { v ->
-                        onUpdate { it.copy(button2SizeDp = v) }
-                    }
-                    LabeledSlider("Opacity", "${(config.button2Opacity * 100).roundToInt()}%", config.button2Opacity, 0.3f..1f) { v ->
-                        onUpdate { it.copy(button2Opacity = v) }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            GlassCard {
-                Text("Drag Interaction", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Prevents pocket launches: dragging starts only on the button, grows & vibrates at threshold, and springs back if released early.",
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                LabeledSlider(
-                    label = "Drag Threshold",
-                    valueText = "${config.dragThresholdDp.roundToInt()}dp",
-                    value = config.dragThresholdDp,
-                    valueRange = 28f..96f,
-                    onValueChange = { v -> onUpdate { it.copy(dragThresholdDp = v) } }
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
         }
 
         PrimaryActionButton(
@@ -184,7 +202,8 @@ fun ShortcutStudioScreen(
             onClick = onSave,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .height(46.dp)
         )
     }
 
@@ -196,11 +215,8 @@ fun ShortcutStudioScreen(
                 val slot = pickingForSlot
                 pickingForSlot = null
                 onUpdate { c ->
-                    if (slot == 1) {
-                        c.copy(button1Package = app.packageName, button1Label = app.label)
-                    } else {
-                        c.copy(button2Package = app.packageName, button2Label = app.label)
-                    }
+                    if (slot == 1) c.copy(button1Package = app.packageName, button1Label = app.label)
+                    else c.copy(button2Package = app.packageName, button2Label = app.label)
                 }
             }
         )
@@ -215,13 +231,13 @@ private fun AppPickerRow(title: String, selectedLabel: String, onClick: () -> Un
             .clip(RoundedCornerShape(12.dp))
             .background(SurfaceElevated)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Apps, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Apps, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(10.dp))
-        Text(title, color = TextPrimary, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
-        Text(selectedLabel.ifBlank { "Default Camera" }, color = AccentVioletLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(selectedLabel.ifBlank { "Default Camera" }, color = AccentVioletLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary)
     }
 }
@@ -246,19 +262,14 @@ private fun IconTypeRow(selected: ShortcutIconType, onSelect: (ShortcutIconType)
             val active = icon == selected
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(if (active) AccentViolet else SurfaceElevated)
                     .border(1.dp, if (active) Color.White else BorderSubtle, CircleShape)
                     .clickable { onSelect(icon) },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    shortcutIconVector(icon),
-                    contentDescription = icon.displayName,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(shortcutIconVector(icon), contentDescription = icon.displayName, tint = Color.White, modifier = Modifier.size(19.dp))
             }
         }
     }
@@ -278,7 +289,7 @@ private fun CornerRow(selected: ButtonCorner, onSelect: (ButtonCorner) -> Unit) 
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(corner.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.5.sp)
+                Text(corner.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
             }
         }
     }
@@ -328,11 +339,7 @@ fun AppSelectorDialog(
                                     .background(SurfaceElevated),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    app.label.take(1).uppercase(),
-                                    color = AccentVioletLight,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text(app.label.take(1).uppercase(), color = AccentVioletLight, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
@@ -343,12 +350,7 @@ fun AppSelectorDialog(
                     }
                     if (filtered.isEmpty()) {
                         item {
-                            Text(
-                                "No matching apps found",
-                                color = TextSecondary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(vertical = 16.dp)
-                            )
+                            Text("No matching apps found", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 16.dp))
                         }
                     }
                 }

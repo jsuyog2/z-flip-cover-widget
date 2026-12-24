@@ -237,20 +237,14 @@ class CoverAccessibilityService : AccessibilityService() {
         }
         root.addView(bgView)
 
-        // Clock / Date / Battery container
-        val content = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-        }
-
+        // Independently positioned Time, Date, and Battery elements matching Clock Studio offsets
         val customTf = if (config.timeFont == ClockFontOption.CUSTOM && !config.customFontPath.isNullOrBlank()) {
             runCatching { Typeface.createFromFile(config.customFontPath) }.getOrNull()
         } else null
+
+        val dm = ctx.resources.displayMetrics
+        val halfW = dm.widthPixels * 0.45f
+        val halfH = dm.heightPixels * 0.45f
 
         if (config.showTime) {
             val clock = TextClock(ctx).apply {
@@ -260,11 +254,18 @@ class CoverAccessibilityService : AccessibilityService() {
                 alpha = config.timeOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.timeSizeSp)
                 if (customTf != null) typeface = customTf
+                translationX = config.timeOffsetX * halfW
+                translationY = config.timeOffsetY * halfH
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
                 setOnClickListener {
                     CoverActionExecutor.openAlarms(ctx, displayId)
                 }
             }
-            content.addView(clock)
+            root.addView(clock)
         }
 
         if (config.showDate) {
@@ -274,11 +275,18 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.dateColor.toInt())
                 alpha = config.dateOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.dateSizeSp)
+                translationX = config.dateOffsetX * halfW
+                translationY = config.dateOffsetY * halfH
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
                 setOnClickListener {
                     CoverActionExecutor.openAlarms(ctx, displayId)
                 }
             }
-            content.addView(date)
+            root.addView(date)
         }
 
         if (config.showBattery) {
@@ -287,13 +295,17 @@ class CoverAccessibilityService : AccessibilityService() {
                 setTextColor(config.batteryColor.toInt())
                 alpha = config.batteryOpacity
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, config.batterySizeSp)
-                setPadding(0, dp(ctx, 8), 0, 0)
+                translationX = config.batteryOffsetX * halfW
+                translationY = config.batteryOffsetY * halfH
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
             }
             batteryTextView = batt
-            content.addView(batt)
+            root.addView(batt)
         }
-
-        root.addView(content)
 
         // Floating draggable shortcut buttons
         if (config.button1Enabled) {

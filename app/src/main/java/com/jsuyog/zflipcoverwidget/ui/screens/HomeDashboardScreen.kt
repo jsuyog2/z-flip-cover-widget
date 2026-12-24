@@ -45,7 +45,6 @@ import com.jsuyog.zflipcoverwidget.data.WidgetConfig
 import com.jsuyog.zflipcoverwidget.ui.DeviceStatus
 import com.jsuyog.zflipcoverwidget.ui.components.CoverScreenPreview
 import com.jsuyog.zflipcoverwidget.ui.components.PrimaryActionButton
-import com.jsuyog.zflipcoverwidget.ui.theme.AccentViolet
 import com.jsuyog.zflipcoverwidget.ui.theme.AccentVioletLight
 import com.jsuyog.zflipcoverwidget.ui.theme.BgDark
 import com.jsuyog.zflipcoverwidget.ui.theme.BorderSubtle
@@ -73,7 +72,7 @@ fun HomeDashboardScreen(
             .fillMaxSize()
             .background(BgDark)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         // Header
         Row(
@@ -84,18 +83,17 @@ fun HomeDashboardScreen(
                 Text(
                     "Z Flip Cover Widget",
                     color = TextPrimary,
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(if (deviceStatus.accessibilityEnabled) SuccessGreen else AccentVioletLight)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = if (deviceStatus.accessibilityEnabled) {
                             "${deviceStatus.modelName} • Overlay Ready"
@@ -103,35 +101,41 @@ fun HomeDashboardScreen(
                             "${deviceStatus.modelName} • Widget Ready"
                         },
                         color = TextSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(SurfaceCard)
                     .border(1.dp, BorderSubtle, CircleShape)
             ) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = TextPrimary)
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = TextPrimary, modifier = Modifier.size(20.dp))
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
 
-        // Live Cover Screen Preview
-        CoverScreenPreview(
-            config = config,
-            battery = battery,
-            interactive = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenPreview() }
-        )
+        // Compact Live Preview so entire dashboard fits comfortably with minimal scrolling
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                liveBackgroundEdit = true,
+                modifier = Modifier
+                    .height(225.dp)
+                    .clickable { onOpenPreview() }
+            )
+        }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,75 +143,64 @@ fun HomeDashboardScreen(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(5.dp))
-            Text("Tap preview to test gestures & swipeable shortcuts", color = AccentVioletLight, fontSize = 12.sp)
+            Icon(Icons.Rounded.Visibility, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Tap preview to test gestures & shortcuts", color = AccentVioletLight, fontSize = 11.5.sp)
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        // Quick Actions 2x2 grid
-        Text("Quick Actions", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            QuickActionTile("Edit Clock", "Fonts & layout", Icons.Rounded.AccessTime, onOpenClockStudio, Modifier.weight(1f))
+
+        // Compact Quick Actions 2x2 grid
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickActionTile("Edit Clock", "Fonts & drag pos", Icons.Rounded.AccessTime, onOpenClockStudio, Modifier.weight(1f))
             QuickActionTile("Wallpaper", "Photo & frames", Icons.Rounded.Image, onOpenBackgroundStudio, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickActionTile("Shortcuts", "Floating buttons", Icons.Rounded.TouchApp, onOpenShortcutStudio, Modifier.weight(1f))
             QuickActionTile("Gestures", "Tap actions", Icons.Rounded.Gesture, onOpenGestureStudio, Modifier.weight(1f))
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Horizontal theme cards
-        Text("Themes", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(10.dp))
+        // Horizontal compact theme cards
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CoverTheme.entries.forEach { theme ->
                 val selected = config.theme == theme
                 Column(
                     modifier = Modifier
-                        .width(126.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .width(114.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (selected) Color(0xFF26184C) else SurfaceCard)
                         .border(
                             width = if (selected) 1.8.dp else 1.dp,
                             color = if (selected) AccentVioletLight else BorderSubtle,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { onSelectTheme(theme) }
-                        .padding(12.dp)
+                        .padding(horizontal = 10.dp, vertical = 9.dp)
                 ) {
-                    Text(theme.displayName, color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(theme.subtitle, color = TextSecondary, fontSize = 11.sp)
+                    Text(theme.displayName, color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text(theme.subtitle, color = TextSecondary, fontSize = 10.5.sp)
                 }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
 
         PrimaryActionButton(
             text = "Apply to Cover Screen",
             icon = Icons.Rounded.CheckCircle,
             onClick = onApplyToCover,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
         )
-
-        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -221,26 +214,26 @@ private fun QuickActionTile(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(SurfaceCard)
-            .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+            .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(Color(0x287C3AED)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Column {
-            Text(title, color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = TextSecondary, fontSize = 11.sp)
+            Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = TextSecondary, fontSize = 10.5.sp)
         }
     }
 }

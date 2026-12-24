@@ -61,10 +61,7 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cover_widget_info" />
-            <!-- Samsung Flex Window / sub-screen widget declaration -->
-            <meta-data
-                android:name="com.samsung.android.appwidget.display"
-                android:value="sub_screen" />
+            <!-- Optional Samsung Flex Window support while staying attachable on standard home screens -->
             <meta-data
                 android:name="com.samsung.android.sdk.subscreen.widget"
                 android:value="true" />

@@ -62,6 +62,31 @@ object StorageHelper {
         }.getOrNull()
     }
 
+    /**
+     * Loads a compact RGB_565 bitmap guaranteed well below Android's 1MB Binder IPC limit
+     * so Samsung One UI launchers (e.g., S23 FE home screen) never drop or fail widget updates.
+     */
+    fun loadWidgetSafeBackground(context: Context, maxDim: Int = 420): Bitmap? {
+        val file = flattenedBgFile(context).takeIf { it.exists() }
+            ?: rawBgFile(context).takeIf { it.exists() }
+            ?: return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+                sample *= 2
+            }
+            BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+            )
+        }.getOrNull()
+    }
+
     fun clearCustomBackground(context: Context) {
         rawBgFile(context).delete()
         flattenedBgFile(context).delete()

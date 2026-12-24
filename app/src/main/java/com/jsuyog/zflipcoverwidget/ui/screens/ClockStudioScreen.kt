@@ -15,12 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,21 +81,23 @@ fun ClockStudioScreen(
     ) {
         StudioTopBar(
             title = "Clock Studio",
-            subtitle = "Drag elements directly on preview or fine-tune below",
+            subtitle = "Drag Time, Date, or Battery right on preview",
             onBack = onBack
         )
 
-        Column(
+        // PINNED preview (outside verticalScroll so drags never get stolen by scrolling!)
+        Box(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
             CoverScreenPreview(
                 config = config,
                 battery = battery,
                 interactive = false,
                 allowElementDrag = true,
+                liveBackgroundEdit = true,
                 animationTrigger = animReplay,
                 onElementDrag = { target, x, y ->
                     onUpdate { c ->
@@ -109,61 +108,66 @@ fun ClockStudioScreen(
                         }
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .align(Alignment.CenterHorizontally)
+                modifier = Modifier.height(215.dp)
             )
+        }
 
-            Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
 
-            // 5 Tabs: Time, Date, Batt, Pos, Anim
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SurfaceCard)
-                    .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                tabs.forEachIndexed { idx, title ->
-                    val active = idx == selectedTab
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (active) AccentViolet else Color.Transparent)
-                            .clickable { selectedTab = idx }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            title,
-                            color = if (active) Color.White else TextSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+        // Compact 5 Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(SurfaceCard)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            tabs.forEachIndexed { idx, title ->
+                val active = idx == selectedTab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (active) AccentViolet else Color.Transparent)
+                        .clickable { selectedTab = idx }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        title,
+                        color = if (active) Color.White else TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
+        }
 
-            Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-            GlassCard {
+        // Compact scrollable controls area
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+        ) {
+            GlassCard(paddingDp = 12) {
                 when (selectedTab) {
                     0 -> {
                         // Time Tab
-                        Text("Font", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ClockFontOption.entries.forEach { font ->
                                 val active = config.timeFont == font
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(if (active) AccentViolet else SurfaceElevated)
                                         .clickable {
                                             if (font == ClockFontOption.CUSTOM && config.customFontPath == null) {
@@ -172,41 +176,36 @@ fun ClockStudioScreen(
                                                 onUpdate { it.copy(timeFont = font) }
                                             }
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = if (font == ClockFontOption.CUSTOM && config.customFontName != null) {
                                             config.customFontName
                                         } else font.displayName,
                                         color = if (active) Color.White else TextPrimary,
-                                        fontSize = 12.sp
+                                        fontSize = 11.5.sp
                                     )
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        SecondaryActionButton(
-                            text = "Import TTF / OTF Font",
-                            onClick = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) },
-                            modifier = Modifier.fillMaxWidth()
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Import custom TTF / OTF",
+                            color = AccentVioletLight,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clickable { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
+                                .padding(vertical = 2.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        LabeledSlider(
-                            label = "Size",
-                            valueText = "${config.timeSizeSp.roundToInt()}px",
-                            value = config.timeSizeSp,
-                            valueRange = 28f..92f,
-                            onValueChange = { v -> onUpdate { it.copy(timeSizeSp = v) } }
-                        )
-                        LabeledSlider(
-                            label = "Opacity",
-                            valueText = "${(config.timeOpacity * 100).roundToInt()}%",
-                            value = config.timeOpacity,
-                            valueRange = 0.2f..1f,
-                            onValueChange = { v -> onUpdate { it.copy(timeOpacity = v) } }
-                        )
-                        Text("Color", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
+                        LabeledSlider("Size", "${config.timeSizeSp.roundToInt()}px", config.timeSizeSp, 28f..92f) { v ->
+                            onUpdate { it.copy(timeSizeSp = v) }
+                        }
+                        LabeledSlider("Opacity", "${(config.timeOpacity * 100).roundToInt()}%", config.timeOpacity, 0.2f..1f) { v ->
+                            onUpdate { it.copy(timeOpacity = v) }
+                        }
+                        Spacer(Modifier.height(2.dp))
                         ColorPalettePicker(config.timeColor) { hex ->
                             onUpdate { it.copy(timeColor = hex) }
                         }
@@ -214,22 +213,15 @@ fun ClockStudioScreen(
 
                     1 -> {
                         // Date Tab
-                        LabeledSlider(
-                            label = "Size",
-                            valueText = "${config.dateSizeSp.roundToInt()}px",
-                            value = config.dateSizeSp,
-                            valueRange = 10f..28f,
-                            onValueChange = { v -> onUpdate { it.copy(dateSizeSp = v) } }
-                        )
-                        LabeledSlider(
-                            label = "Opacity",
-                            valueText = "${(config.dateOpacity * 100).roundToInt()}%",
-                            value = config.dateOpacity,
-                            valueRange = 0.2f..1f,
-                            onValueChange = { v -> onUpdate { it.copy(dateOpacity = v) } }
-                        )
-                        Text("Color", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
+                        LabeledSlider("Size", "${config.dateSizeSp.roundToInt()}px", config.dateSizeSp, 10f..28f) { v ->
+                            onUpdate { it.copy(dateSizeSp = v) }
+                        }
+                        LabeledSlider("Opacity", "${(config.dateOpacity * 100).roundToInt()}%", config.dateOpacity, 0.2f..1f) { v ->
+                            onUpdate { it.copy(dateOpacity = v) }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Color", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.dateColor) { hex ->
                             onUpdate { it.copy(dateColor = hex) }
                         }
@@ -237,131 +229,119 @@ fun ClockStudioScreen(
 
                     2 -> {
                         // Battery Tab
-                        Text("Battery Style", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             BatteryStyle.entries.forEach { style ->
                                 val active = config.batteryStyle == style
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(if (active) AccentViolet else SurfaceElevated)
                                         .clickable { onUpdate { it.copy(batteryStyle = style) } }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text(style.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
+                                    Text(style.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.5.sp)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        LabeledSlider(
-                            label = "Size",
-                            valueText = "${config.batterySizeSp.roundToInt()}px",
-                            value = config.batterySizeSp,
-                            valueRange = 9f..22f,
-                            onValueChange = { v -> onUpdate { it.copy(batterySizeSp = v) } }
-                        )
-                        LabeledSlider(
-                            label = "Opacity",
-                            valueText = "${(config.batteryOpacity * 100).roundToInt()}%",
-                            value = config.batteryOpacity,
-                            valueRange = 0.2f..1f,
-                            onValueChange = { v -> onUpdate { it.copy(batteryOpacity = v) } }
-                        )
-                        Text("Color", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
+                        LabeledSlider("Size", "${config.batterySizeSp.roundToInt()}px", config.batterySizeSp, 9f..22f) { v ->
+                            onUpdate { it.copy(batterySizeSp = v) }
+                        }
+                        LabeledSlider("Opacity", "${(config.batteryOpacity * 100).roundToInt()}%", config.batteryOpacity, 0.2f..1f) { v ->
+                            onUpdate { it.copy(batteryOpacity = v) }
+                        }
                         ColorPalettePicker(config.batteryColor) { hex ->
                             onUpdate { it.copy(batteryColor = hex) }
                         }
                     }
 
                     3 -> {
-                        // Position Tab
-                        Text("Time Position", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        LabeledSlider("X", "${(config.timeOffsetX * 100).roundToInt()}%", config.timeOffsetX, -0.8f..0.8f) { v ->
-                            onUpdate { it.copy(timeOffsetX = v) }
+                        // Position Tab: Time, Date, AND Battery X/Y side by side!
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Time X", "${(config.timeOffsetX * 100).roundToInt()}%", config.timeOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeOffsetX = v) }
+                            }
+                            LabeledSlider("Time Y", "${(config.timeOffsetY * 100).roundToInt()}%", config.timeOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeOffsetY = v) }
+                            }
                         }
-                        LabeledSlider("Y", "${(config.timeOffsetY * 100).roundToInt()}%", config.timeOffsetY, -0.8f..0.8f) { v ->
-                            onUpdate { it.copy(timeOffsetY = v) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Date X", "${(config.dateOffsetX * 100).roundToInt()}%", config.dateOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateOffsetX = v) }
+                            }
+                            LabeledSlider("Date Y", "${(config.dateOffsetY * 100).roundToInt()}%", config.dateOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateOffsetY = v) }
+                            }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text("Date Position", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        LabeledSlider("X", "${(config.dateOffsetX * 100).roundToInt()}%", config.dateOffsetX, -0.8f..0.8f) { v ->
-                            onUpdate { it.copy(dateOffsetX = v) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Batt X", "${(config.batteryOffsetX * 100).roundToInt()}%", config.batteryOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryOffsetX = v) }
+                            }
+                            LabeledSlider("Batt Y", "${(config.batteryOffsetY * 100).roundToInt()}%", config.batteryOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryOffsetY = v) }
+                            }
                         }
-                        LabeledSlider("Y", "${(config.dateOffsetY * 100).roundToInt()}%", config.dateOffsetY, -0.8f..0.8f) { v ->
-                            onUpdate { it.copy(dateOffsetY = v) }
-                        }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         SecondaryActionButton(
                             text = "Snap All to Center",
                             onClick = {
-                                onUpdate {
-                                    it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f)
-                                }
+                                onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
                         )
                     }
 
                     4 -> {
                         // Animation Tab
-                        Text("Opening Animation", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OpeningAnimation.entries.forEach { anim ->
                                 val active = config.openingAnimation == anim
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(if (active) AccentViolet else SurfaceElevated)
                                         .clickable {
                                             onUpdate { it.copy(openingAnimation = anim) }
                                             animReplay += 1
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Text(anim.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
+                                    Text(anim.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.5.sp)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        LabeledSlider(
-                            label = "Speed",
-                            valueText = "${String.format("%.1f", config.animationSpeed)}x",
-                            value = config.animationSpeed,
-                            valueRange = 0.5f..2.0f,
-                            onValueChange = { v -> onUpdate { it.copy(animationSpeed = v) } }
-                        )
+                        Spacer(Modifier.height(8.dp))
+                        LabeledSlider("Speed", "${String.format("%.1f", config.animationSpeed)}x", config.animationSpeed, 0.5f..2.0f) { v ->
+                            onUpdate { it.copy(animationSpeed = v) }
+                        }
                         Spacer(Modifier.height(6.dp))
                         SecondaryActionButton(
                             text = "Replay Animation",
                             onClick = { animReplay += 1 },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
                         )
                     }
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         // Bottom actions: Reset / Save / Apply
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SecondaryActionButton("Reset", onReset, modifier = Modifier.weight(1f))
-            SecondaryActionButton("Save", onSave, modifier = Modifier.weight(1f))
-            PrimaryActionButton("Apply", onApply, modifier = Modifier.weight(1.2f))
+            SecondaryActionButton("Reset", onReset, modifier = Modifier.weight(1f).height(46.dp))
+            SecondaryActionButton("Save", onSave, modifier = Modifier.weight(1f).height(46.dp))
+            PrimaryActionButton("Apply", onApply, modifier = Modifier.weight(1.2f).height(46.dp))
         }
     }
 }

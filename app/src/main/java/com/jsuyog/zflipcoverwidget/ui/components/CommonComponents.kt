@@ -221,13 +221,14 @@ fun LabeledSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(valueText, color = AccentVioletLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(valueText, color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
+            modifier = Modifier.height(30.dp),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = AccentViolet,
@@ -294,28 +295,30 @@ fun ColorPalettePicker(
     selectedColor: Long,
     onColorSelected: (Long) -> Unit
 ) {
-    val rows = PresetColors.chunked(7)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.forEach { rowColors ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                rowColors.forEach { colorHex ->
-                    val isSelected = selectedColor == colorHex
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(colorHex))
-                            .border(
-                                width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) AccentVioletLight else Color(0x40FFFFFF),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onColorSelected(colorHex) }
-                    )
-                }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            items(PresetColors.size) { index ->
+                val colorHex = PresetColors[index]
+                val isSelected = selectedColor == colorHex
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(colorHex))
+                        .border(
+                            width = if (isSelected) 2.5.dp else 1.dp,
+                            color = if (isSelected) AccentVioletLight else Color(0x40FFFFFF),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .clickable { onColorSelected(colorHex) }
+                )
             }
         }
     }
