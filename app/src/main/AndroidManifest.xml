@@ -54,6 +54,8 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_REFRESH_WIDGET" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_MINUTE_TICK" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_TAP" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_OPEN_ALARMS" />
             </intent-filter>
             <meta-data
