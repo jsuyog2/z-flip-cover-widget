@@ -85,14 +85,22 @@ object CoverActionExecutor {
     }
 
     fun toggleFlashlight(context: Context) {
+        if (!torchEnabled) {
+            FlashlightConfirmActivity.show(context)
+        } else {
+            setFlashlight(context, false)
+        }
+    }
+
+    fun setFlashlight(context: Context, enable: Boolean) {
         runCatching {
             val cm = context.getSystemService(CameraManager::class.java) ?: return
             val camId = cm.cameraIdList.firstOrNull { id ->
                 cm.getCameraCharacteristics(id)
                     .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             } ?: return
-            torchEnabled = !torchEnabled
-            cm.setTorchMode(camId, torchEnabled)
+            torchEnabled = enable
+            cm.setTorchMode(camId, enable)
         }.onFailure {
             Toast.makeText(context, "Flashlight unavailable", Toast.LENGTH_SHORT).show()
         }

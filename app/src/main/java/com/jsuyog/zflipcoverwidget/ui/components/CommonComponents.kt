@@ -237,12 +237,12 @@ fun StudioTopBar(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    paddingDp: Int = 14,
+    paddingDp: Int = 16,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         color = SurfaceCard,
         border = BorderStroke(1.dp, BorderSubtle)
     ) {
@@ -261,8 +261,8 @@ fun PrimaryActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.height(52.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = AccentViolet,
             contentColor = Color.White,
@@ -274,7 +274,7 @@ fun PrimaryActionButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -286,12 +286,15 @@ fun SecondaryActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.height(52.dp),
+        shape = RoundedCornerShape(50),
         border = BorderStroke(1.dp, BorderSubtle),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = SurfaceElevated,
+            contentColor = TextPrimary
+        )
     ) {
-        Text(text, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }
 
@@ -311,19 +314,32 @@ fun LabeledSlider(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(valueText, color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(valueText, color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            modifier = Modifier.height(30.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = AccentViolet,
-                inactiveTrackColor = SurfaceElevated
+        Spacer(Modifier.height(4.dp))
+        // Thick tactile capsule slider inspired by screenshot #2
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(RoundedCornerShape(50))
+                .background(SurfaceElevated)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(
+                    thumbColor = AccentViolet,
+                    activeTrackColor = AccentViolet.copy(alpha = 0.85f),
+                    inactiveTrackColor = Color.Transparent
+                )
             )
-        )
+        }
     }
 }
 
@@ -342,7 +358,7 @@ fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle, color = TextSecondary, fontSize = 12.sp)
             }
@@ -353,8 +369,9 @@ fun SettingToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = AccentViolet,
-                uncheckedThumbColor = TextSecondary,
+                checkedTrackColor = com.jsuyog.zflipcoverwidget.ui.theme.SuccessGreen,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Color(0xFFD1D5DB),
                 uncheckedTrackColor = SurfaceElevated,
                 uncheckedBorderColor = BorderSubtle
             )

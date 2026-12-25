@@ -157,21 +157,37 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(containerColor = SurfaceDark, tonalElevation = 0.dp) {
-                    BottomNavItem("Home", Icons.Rounded.Home, currentRoute == Routes.HOME) {
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(Routes.HOME) { inclusive = true }
-                            launchSingleTop = true
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(Color(0xFF1B1E24))
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FloatingNavPillItem("Home", Icons.Rounded.Home, currentRoute == Routes.HOME) {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.HOME) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         }
-                    }
-                    BottomNavItem("Studio", Icons.Rounded.Tune, currentRoute == Routes.STUDIO) {
-                        navController.navigate(Routes.STUDIO) { launchSingleTop = true }
-                    }
-                    BottomNavItem("Themes", Icons.Rounded.Palette, currentRoute == Routes.THEMES) {
-                        navController.navigate(Routes.THEMES) { launchSingleTop = true }
-                    }
-                    BottomNavItem("Settings", Icons.Rounded.Settings, currentRoute == Routes.SETTINGS) {
-                        navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                        FloatingNavPillItem("Studio", Icons.Rounded.Tune, currentRoute == Routes.STUDIO) {
+                            navController.navigate(Routes.STUDIO) { launchSingleTop = true }
+                        }
+                        FloatingNavPillItem("Themes", Icons.Rounded.Palette, currentRoute == Routes.THEMES) {
+                            navController.navigate(Routes.THEMES) { launchSingleTop = true }
+                        }
+                        FloatingNavPillItem("Settings", Icons.Rounded.Settings, currentRoute == Routes.SETTINGS) {
+                            navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                        }
                     }
                 }
             }
@@ -282,25 +298,27 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.BottomNavItem(
+private fun FloatingNavPillItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { Icon(icon, contentDescription = label) },
-        label = { Text(label, fontSize = 11.sp) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = Color.White,
-            selectedTextColor = AccentVioletLight,
-            indicatorColor = AccentViolet,
-            unselectedIconColor = TextSecondary,
-            unselectedTextColor = TextSecondary
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (selected) Color.White else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color(0xFF15181F) else TextSecondary,
+            modifier = Modifier.size(22.dp)
         )
-    )
+    }
 }
 
 @Composable
@@ -321,8 +339,8 @@ private fun StudioHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StudioHubCard("Clock Studio", "Typography, TTF/OTF fonts, X/Y position, battery style & animations", Icons.Rounded.AccessTime, onOpenClock)
-            StudioHubCard("Background Studio", "Photo picker, crop/zoom/rotate, borders & frame presets", Icons.Rounded.Image, onOpenBackground)
-            StudioHubCard("Shortcut Studio", "Floating corner buttons, app selector, icons & drag threshold", Icons.Rounded.TouchApp, onOpenShortcuts)
+            StudioHubCard("Background Studio", "Photo picker, crop shapes, feathered blur, borders & frames", Icons.Rounded.Image, onOpenBackground)
+            StudioHubCard("Shortcut Studio", "Floating corner buttons, app selector, icons & triggers", Icons.Rounded.TouchApp, onOpenShortcuts)
             StudioHubCard("Gesture Studio", "Double-tap & triple-tap actions with timing buffer", Icons.Rounded.Gesture, onOpenGestures)
             StudioHubCard("Cover Preview", "Interactive Flex Window simulator with live gesture testing", Icons.Rounded.Visibility, onOpenPreview)
         }
@@ -345,9 +363,9 @@ private fun StudioHubCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x287C3AED)),
+                    .size(46.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color(0x26F36835)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = AccentVioletLight)

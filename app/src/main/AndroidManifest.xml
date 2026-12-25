@@ -109,6 +109,16 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
+        <!-- Translucent confirmation popup before enabling flashlight -->
+        <activity
+            android:name=".service.FlashlightConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Optional Device Admin strictly for legacy lock fallback (kept inactive by default) -->
         <receiver
             android:name=".service.CoverDeviceAdminReceiver"

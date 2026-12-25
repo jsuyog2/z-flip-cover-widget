@@ -5,27 +5,27 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val BgDark = Color(0xFF0D0F18)
-val SurfaceDark = Color(0xFF151824)
-val SurfaceCard = Color(0xFF1B1F30)
-val SurfaceElevated = Color(0xFF23283D)
-val BorderSubtle = Color(0xFF2A3046)
-val AccentViolet = Color(0xFF7C3AED)
-val AccentVioletLight = Color(0xFFA78BFA)
-val AccentVioletGlow = Color(0xFF8B5CF6)
-val AccentCyan = Color(0xFF22D3EE)
+val BgDark = Color(0xFF0E1014)
+val SurfaceDark = Color(0xFF15181F)
+val SurfaceCard = Color(0xFF1D2027)
+val SurfaceElevated = Color(0xFF282C35)
+val BorderSubtle = Color(0xFF323642)
+val AccentViolet = Color(0xFFF36835)
+val AccentVioletLight = Color(0xFFFF8C5A)
+val AccentVioletGlow = Color(0xFFFF6B35)
+val AccentCyan = Color(0xFF14B8A6)
 val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFF9CA3AF)
-val SuccessGreen = Color(0xFF22C55E)
+val TextSecondary = Color(0xFF9AA0AA)
+val SuccessGreen = Color(0xFF14B8A6)
 val WarningAmber = Color(0xFFF59E0B)
 val DangerRed = Color(0xFFEF4444)
 
 private val AppDarkColorScheme = darkColorScheme(
     primary = AccentViolet,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF2E1065),
+    primaryContainer = Color(0xFF3B1E12),
     onPrimaryContainer = AccentVioletLight,
-    secondary = AccentVioletLight,
+    secondary = AccentCyan,
     onSecondary = BgDark,
     background = BgDark,
     onBackground = TextPrimary,
