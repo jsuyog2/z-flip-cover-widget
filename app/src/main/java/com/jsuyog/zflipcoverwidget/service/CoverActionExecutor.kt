@@ -26,7 +26,7 @@ object CoverActionExecutor {
             GestureAction.LOCK_SCREEN -> {
                 val locked = onLockScreen?.invoke() ?: false
                 if (!locked) {
-                    Toast.makeText(context, "Enable Accessibility to lock screen", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Enable optional Lock Screen Admin in Settings", Toast.LENGTH_SHORT).show()
                 }
             }
             GestureAction.ALARM -> openAlarms(context, displayId)

@@ -2,14 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Overlay permission for styled cover screen clock & floating shortcut buttons -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Haptic feedback when dragging floating shortcut button past threshold -->
+    <!-- Haptic feedback for shortcut interactions -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Refresh cover widget after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Flashlight toggle uses CameraManager.setTorchMode (no CAMERA permission required on API 23+) -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <!-- Note: AccessibilityService & SYSTEM_ALERT_WINDOW have been intentionally removed
+         so UPI & Banking apps (PhonePe, GPay, Paytm, BHIM, etc.) work without interruption. -->
 
     <!-- Discover launchable apps for Shortcut Studio & Gesture Studio app picker -->
     <queries>
@@ -46,7 +47,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Full-screen Flex Window AppWidget (also placeable on home screen) -->
+        <!-- Full-screen 4x4 Flex Window & Home Screen AppWidget -->
         <receiver
             android:name=".widget.CoverWidgetProvider"
             android:exported="true"
@@ -64,13 +65,12 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cover_widget_info" />
-            <!-- Optional Samsung Flex Window support while staying attachable on standard home screens -->
             <meta-data
                 android:name="com.samsung.android.sdk.subscreen.widget"
                 android:value="true" />
         </receiver>
 
-        <!-- FileProvider for serving high-resolution ARGB_8888 widget bitmaps with zero Binder limit -->
+        <!-- FileProvider for serving high-resolution ARGB_8888 widget bitmaps -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -92,19 +92,18 @@
             </intent-filter>
         </receiver>
 
-        <!-- Accessibility service for lock gesture & cover screen overlay -->
-        <service
-            android:name=".service.CoverAccessibilityService"
+        <!-- Optional Device Admin strictly for double-tap screen lock (UPI/banking safe!) -->
+        <receiver
+            android:name=".service.CoverDeviceAdminReceiver"
             android:exported="true"
-            android:label="@string/accessibility_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

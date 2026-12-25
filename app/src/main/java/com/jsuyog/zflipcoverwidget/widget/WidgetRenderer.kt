@@ -191,18 +191,18 @@ object WidgetRenderer {
             )
         }
 
-        // 5. Floating Shortcut Button Visual Badges (exact white vector icons + contentMarginDp!)
+        // 5. Floating Shortcut Button Visual Badges (independently positioned anywhere!)
         if (config.button1Enabled) {
             drawShortcutBadge(
                 context = context,
                 canvas = canvas,
                 w = w.toFloat(),
                 h = h.toFloat(),
-                corner = config.button1Corner,
+                offsetX = config.button1OffsetX,
+                offsetY = config.button1OffsetY,
                 icon = config.button1Icon,
                 sizePx = (config.button1SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button1Opacity,
-                marginPx = config.contentMarginDp * scale * 2.0f,
                 scale = scale
             )
         }
@@ -212,11 +212,11 @@ object WidgetRenderer {
                 canvas = canvas,
                 w = w.toFloat(),
                 h = h.toFloat(),
-                corner = config.button2Corner,
+                offsetX = config.button2OffsetX,
+                offsetY = config.button2OffsetY,
                 icon = config.button2Icon,
                 sizePx = (config.button2SizeDp * scale * 2.1f).coerceIn(48f, 128f),
                 opacity = config.button2Opacity,
-                marginPx = config.contentMarginDp * scale * 2.0f,
                 scale = scale
             )
         }
@@ -286,7 +286,9 @@ object WidgetRenderer {
         }
 
         val clip = Path().apply { addRoundRect(photoRect, cornerPx, cornerPx, Path.Direction.CW) }
-        canvas.save()
+
+        // Save offscreen layer so DST_IN edge feathering masks ONLY the photo cleanly onto transparency!
+        val layerSave = canvas.saveLayer(photoRect, null)
         canvas.clipPath(clip)
 
         val srcW = source.width.toFloat()
@@ -310,31 +312,103 @@ object WidgetRenderer {
         }
         val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = (config.bgOpacity.coerceIn(0.1f, 1f) * 255).toInt()
+            if (config.bgGrayscale) {
+                val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+                colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+            }
         }
         canvas.drawBitmap(source, matrix, imgPaint)
 
+        // Dimming scrim
         if (config.bgDimming > 0f) {
             val dimPaint = Paint().apply {
                 color = Color.argb((config.bgDimming.coerceIn(0f, 0.85f) * 255).toInt(), 0, 0, 0)
             }
             canvas.drawRect(photoRect, dimPaint)
         }
-        canvas.restore()
 
+        // Radial vignette overlay
+        if (config.bgVignetteStrength > 0.01f) {
+            val vigAlpha = (config.bgVignetteStrength.coerceIn(0f, 0.85f) * 255).toInt()
+            val vigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.RadialGradient(
+                    photoRect.centerX(),
+                    photoRect.centerY(),
+                    max(dstW, dstH) * 0.62f,
+                    intArrayOf(Color.TRANSPARENT, Color.argb(vigAlpha, 0, 0, 0)),
+                    floatArrayOf(0.45f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(photoRect, vigPaint)
+        }
+
+        // True Edge Feather / Merge (DST_IN linear gradient masks for Left, Right, Top, Bottom!)
+        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
+        if (fade > 0.01f) {
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            }
+            if (config.bgFadeLeft) {
+                maskPaint.shader = LinearGradient(
+                    photoRect.left, 0f, photoRect.left + dstW * fade, 0f,
+                    Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(photoRect, maskPaint)
+            }
+            if (config.bgFadeRight) {
+                maskPaint.shader = LinearGradient(
+                    photoRect.right - dstW * fade, 0f, photoRect.right, 0f,
+                    Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(photoRect, maskPaint)
+            }
+            if (config.bgFadeTop) {
+                maskPaint.shader = LinearGradient(
+                    0f, photoRect.top, 0f, photoRect.top + dstH * fade,
+                    Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(photoRect, maskPaint)
+            }
+            if (config.bgFadeBottom) {
+                maskPaint.shader = LinearGradient(
+                    0f, photoRect.bottom - dstH * fade, 0f, photoRect.bottom,
+                    Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(photoRect, maskPaint)
+            }
+        }
+        canvas.restoreToCount(layerSave)
+
+        // Border with WORKING Blur!
         if (config.bgBorderWidthDp > 0.5f) {
             val strokePx = config.bgBorderWidthDp * scale * 1.8f
-            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = strokePx
-                color = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
-            }
+            val baseColor = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
             val inset = strokePx / 2f
-            canvas.drawRoundRect(
-                RectF(photoRect.left + inset, photoRect.top + inset, photoRect.right - inset, photoRect.bottom - inset),
-                cornerPx,
-                cornerPx,
-                borderPaint
+            val borderRect = RectF(
+                photoRect.left + inset,
+                photoRect.top + inset,
+                photoRect.right - inset,
+                photoRect.bottom - inset
             )
+            if (config.bgBorderBlur > 0.5f) {
+                val blurPx = (config.bgBorderBlur * scale * 2.6f).coerceIn(1f, 60f)
+                // Soft outer blurred glow + smooth blurred stroke
+                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = strokePx * 1.4f
+                    color = baseColor
+                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawRoundRect(borderRect, cornerPx, cornerPx, glowPaint)
+            } else {
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = strokePx
+                    color = baseColor
+                }
+                canvas.drawRoundRect(borderRect, cornerPx, cornerPx, borderPaint)
+            }
         }
     }
 
@@ -591,16 +665,16 @@ object WidgetRenderer {
         canvas: Canvas,
         w: Float,
         h: Float,
-        corner: ButtonCorner,
+        offsetX: Float,
+        offsetY: Float,
         icon: ShortcutIconType,
         sizePx: Float,
         opacity: Float,
-        marginPx: Float,
         scale: Float
     ) {
         val r = sizePx / 2f
-        val cx = if (corner == ButtonCorner.BOTTOM_LEFT) marginPx + r else w - marginPx - r
-        val cy = h - marginPx - r
+        val cx = w / 2f + offsetX * (w * 0.43f)
+        val cy = h / 2f + offsetY * (h * 0.43f)
 
         canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = applyAlpha(Color.parseColor("#1E293B"), opacity * 0.72f)

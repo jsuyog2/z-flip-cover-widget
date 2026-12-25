@@ -94,8 +94,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             modelName = model,
             isGalaxyZFlip = isFlip,
             hasCoverDisplay = hasSecondary,
-            accessibilityEnabled = CoverAccessibilityService.isAccessibilityEnabledInSettings(app),
-            overlayPermissionGranted = Settings.canDrawOverlays(app)
+            accessibilityEnabled = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.isAdminActive(app),
+            overlayPermissionGranted = true
         )
     }
 

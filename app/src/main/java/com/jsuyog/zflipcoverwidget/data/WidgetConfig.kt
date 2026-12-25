@@ -158,8 +158,15 @@ data class WidgetConfig(
     val bgBorderBlur: Float = 0f,
     val bgCornerRadiusDp: Float = 24f,
     val bgFrameEffect: FrameEffect = FrameEffect.NONE,
+    val bgEdgeFadeStrength: Float = 0f,
+    val bgFadeLeft: Boolean = true,
+    val bgFadeRight: Boolean = true,
+    val bgFadeTop: Boolean = true,
+    val bgFadeBottom: Boolean = true,
+    val bgVignetteStrength: Float = 0f,
+    val bgGrayscale: Boolean = false,
 
-    // Floating shortcuts
+    // Floating shortcuts (independently movable anywhere on widget!)
     val button1Enabled: Boolean = true,
     val button1Package: String = "",
     val button1Label: String = "Camera",
@@ -167,6 +174,8 @@ data class WidgetConfig(
     val button1Corner: ButtonCorner = ButtonCorner.BOTTOM_LEFT,
     val button1SizeDp: Float = 46f,
     val button1Opacity: Float = 0.92f,
+    val button1OffsetX: Float = -0.72f,
+    val button1OffsetY: Float = 0.72f,
 
     val button2Enabled: Boolean = true,
     val button2Package: String = "",
@@ -175,6 +184,8 @@ data class WidgetConfig(
     val button2Corner: ButtonCorner = ButtonCorner.BOTTOM_RIGHT,
     val button2SizeDp: Float = 46f,
     val button2Opacity: Float = 0.92f,
+    val button2OffsetX: Float = 0.72f,
+    val button2OffsetY: Float = 0.72f,
 
     val dragThresholdDp: Float = 52f,
     val shortcutTriggerMode: ShortcutTriggerMode = ShortcutTriggerMode.DRAG_INWARD,

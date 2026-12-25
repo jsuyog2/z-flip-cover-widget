@@ -252,6 +252,7 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
             composable(Routes.SHORTCUT_STUDIO) {
                 ShortcutStudioScreen(
                     config = config,
+                    battery = battery,
                     installedApps = installedApps,
                     onUpdate = { vm.updateConfig(it) },
                     onSave = { vm.saveAndApply(message = "Shortcuts saved & applied") },

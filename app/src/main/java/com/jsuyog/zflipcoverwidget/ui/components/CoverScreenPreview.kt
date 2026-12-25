@@ -105,8 +105,9 @@ fun CoverScreenPreview(
     interactive: Boolean = true,
     showDeviceFrame: Boolean = true,
     allowElementDrag: Boolean = false,
+    allowShortcutDrag: Boolean = false,
     liveBackgroundEdit: Boolean = true,
-    aspectRatio: Float = 1.04f,
+    aspectRatio: Float = 1.0f,
     animationTrigger: Int = 0,
     onElementDrag: ((target: String, offsetX: Float, offsetY: Float) -> Unit)? = null,
     onTimeDateTap: (() -> Unit)? = null,
@@ -492,19 +493,22 @@ fun CoverScreenPreview(
                 }
             }
 
-            // 6. Floating Draggable Shortcut Buttons (with 3-10s hold circular loading ring!)
-            val scMarginDp = (config.contentMarginDp * scaleFactor * 1.4f).coerceIn(4f, 28f)
+            // 6. Floating Shortcut Buttons (independently movable anywhere on widget!)
             if (config.button1Enabled) {
                 DraggableFloatingShortcut(
                     icon = config.button1Icon,
-                    corner = config.button1Corner,
-                    sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
-                    marginDp = scMarginDp,
+                    offsetX = config.button1OffsetX,
+                    offsetY = config.button1OffsetY,
+                    boxW = boxW,
+                    boxH = boxH,
+                    sizeDp = (config.button1SizeDp * scaleFactor * 1.45f).coerceIn(24f, 52f),
                     opacity = config.button1Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     triggerMode = config.shortcutTriggerMode,
                     holdDurationMs = (config.shortcutHoldSeconds.coerceIn(1f, 10f) * 1000f).toLong(),
-                    interactive = interactive && !allowElementDrag,
+                    allowReposition = allowShortcutDrag,
+                    interactive = interactive && !allowElementDrag && !allowShortcutDrag,
+                    onReposition = { nx, ny -> latestOnDrag?.invoke("button1", nx, ny) },
                     onLaunch = { onShortcutLaunch?.invoke(1) },
                     onHint = { onShortcutHint?.invoke(1) }
                 )
@@ -512,14 +516,18 @@ fun CoverScreenPreview(
             if (config.button2Enabled) {
                 DraggableFloatingShortcut(
                     icon = config.button2Icon,
-                    corner = config.button2Corner,
-                    sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(24f, 50f),
-                    marginDp = scMarginDp,
+                    offsetX = config.button2OffsetX,
+                    offsetY = config.button2OffsetY,
+                    boxW = boxW,
+                    boxH = boxH,
+                    sizeDp = (config.button2SizeDp * scaleFactor * 1.45f).coerceIn(24f, 52f),
                     opacity = config.button2Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
                     triggerMode = config.shortcutTriggerMode,
                     holdDurationMs = (config.shortcutHoldSeconds.coerceIn(1f, 10f) * 1000f).toLong(),
-                    interactive = interactive && !allowElementDrag,
+                    allowReposition = allowShortcutDrag,
+                    interactive = interactive && !allowElementDrag && !allowShortcutDrag,
+                    onReposition = { nx, ny -> latestOnDrag?.invoke("button2", nx, ny) },
                     onLaunch = { onShortcutLaunch?.invoke(2) },
                     onHint = { onShortcutHint?.invoke(2) }
                 )
@@ -614,52 +622,148 @@ private fun LiveStyledBackgroundImage(
         val borderColor = Color(config.bgBorderColor).copy(alpha = borderAlpha)
         val borderWidthDp = (config.bgBorderWidthDp * scaleFactor).dp
 
-        // Actual photo with instant zoom / rotate / pan / opacity / dimming!
+        // Actual photo with instant zoom / rotate / pan / opacity / dimming / grayscale / vignette / edge fade!
+        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
-                .then(
-                    if (config.bgFrameEffect == FrameEffect.SOFT_GLOW) {
-                        Modifier.border(
-                            width = (4f * scaleFactor).dp,
-                            color = Color(0xAA8B5CF6),
-                            shape = RoundedCornerShape(cornerDp)
-                        )
-                    } else Modifier
-                )
                 .clip(RoundedCornerShape(cornerDp))
-                .then(
-                    if (config.bgBorderWidthDp > 0.5f) {
-                        Modifier.border(borderWidthDp, borderColor, RoundedCornerShape(cornerDp))
-                    } else Modifier
-                )
         ) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
 
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = "Cover background",
-                contentScale = if (config.bgFitMode == BgFitMode.FILL) ContentScale.Crop else ContentScale.Fit,
+            val grayFilter = remember(config.bgGrayscale) {
+                if (config.bgGrayscale) {
+                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                        androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
+                    )
+                } else null
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = config.bgZoom
-                        scaleY = config.bgZoom
-                        rotationZ = config.bgRotation
-                        translationX = config.bgPanX * w * 0.45f
-                        translationY = config.bgPanY * h * 0.45f
-                        alpha = config.bgOpacity.coerceIn(0.1f, 1f)
-                    }
-            )
+                    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+            ) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Cover background",
+                    contentScale = if (config.bgFitMode == BgFitMode.FILL) ContentScale.Crop else ContentScale.Fit,
+                    colorFilter = grayFilter,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = config.bgZoom
+                            scaleY = config.bgZoom
+                            rotationZ = config.bgRotation
+                            translationX = config.bgPanX * w * 0.45f
+                            translationY = config.bgPanY * h * 0.45f
+                            alpha = config.bgOpacity.coerceIn(0.1f, 1f)
+                        }
+                )
 
-            // Live dimming scrim
-            if (config.bgDimming > 0f) {
+                // Live dimming scrim
+                if (config.bgDimming > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = config.bgDimming.coerceIn(0f, 0.85f)))
+                    )
+                }
+
+                // Live radial vignette
+                if (config.bgVignetteStrength > 0.01f) {
+                    val vigAlpha = config.bgVignetteStrength.coerceIn(0f, 0.85f)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = vigAlpha)),
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                radius = maxOf(size.width, size.height) * 0.62f
+                            )
+                        )
+                    }
+                }
+
+                // Real-time Edge Feather / Merge (DstIn linear gradients for Left / Right / Top / Bottom!)
+                if (fade > 0.01f) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val bm = androidx.compose.ui.graphics.BlendMode.DstIn
+                        if (config.bgFadeLeft) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = size.width * fade
+                                ),
+                                blendMode = bm
+                            )
+                        }
+                        if (config.bgFadeRight) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = size.width * (1f - fade),
+                                    endX = size.width
+                                ),
+                                blendMode = bm
+                            )
+                        }
+                        if (config.bgFadeTop) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startY = 0f,
+                                    endY = size.height * fade
+                                ),
+                                blendMode = bm
+                            )
+                        }
+                        if (config.bgFadeBottom) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startY = size.height * (1f - fade),
+                                    endY = size.height
+                                ),
+                                blendMode = bm
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Soft Glow frame ring
+        if (config.bgFrameEffect == FrameEffect.SOFT_GLOW) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
+                    .border((4f * scaleFactor).dp, Color(0xAA8B5CF6), RoundedCornerShape(cornerDp))
+            )
+        }
+
+        // Border with WORKING live blur effect!
+        if (config.bgBorderWidthDp > 0.5f) {
+            val blurPasses = if (config.bgBorderBlur > 0.5f) 4 else 1
+            for (pass in 0 until blurPasses) {
+                val extraDp = if (config.bgBorderBlur > 0.5f) {
+                    (pass * config.bgBorderBlur * 0.45f * scaleFactor).dp
+                } else 0.dp
+                val passAlpha = if (config.bgBorderBlur > 0.5f) {
+                    borderAlpha * (0.55f / (pass + 1))
+                } else borderAlpha
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = config.bgDimming.coerceIn(0f, 0.85f)))
+                        .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
+                        .border(
+                            width = borderWidthDp + extraDp,
+                            color = Color(config.bgBorderColor).copy(alpha = passAlpha),
+                            shape = RoundedCornerShape(cornerDp)
+                        )
                 )
             }
         }
@@ -839,14 +943,18 @@ private fun BatteryIndicatorView(
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcut(
     icon: ShortcutIconType,
-    corner: ButtonCorner,
+    offsetX: Float,
+    offsetY: Float,
+    boxW: Float,
+    boxH: Float,
     sizeDp: Float,
-    marginDp: Float,
     opacity: Float,
     dragThresholdPx: Float,
     triggerMode: com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode,
     holdDurationMs: Long,
+    allowReposition: Boolean,
     interactive: Boolean,
+    onReposition: (Float, Float) -> Unit,
     onLaunch: () -> Unit,
     onHint: () -> Unit
 ) {
@@ -854,33 +962,35 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val latestOffsetX by rememberUpdatedState(offsetX)
+    val latestOffsetY by rememberUpdatedState(offsetY)
+    val latestOnReposition by rememberUpdatedState(onReposition)
+
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var reachedThreshold by remember { mutableStateOf(false) }
+    var isRepositioning by remember { mutableStateOf(false) }
     var tapCount by remember { mutableStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
 
     val nudgeScale = remember { Animatable(1f) }
     val holdProgress = remember { Animatable(0f) }
     val scale by animateFloatAsState(
-        targetValue = if (reachedThreshold) 1.28f else nudgeScale.value,
+        targetValue = if (reachedThreshold) 1.28f else if (isRepositioning) 1.12f else nudgeScale.value,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "shortcutScale"
     )
 
-    val alignment = when (corner) {
-        ButtonCorner.BOTTOM_LEFT -> Alignment.BottomStart
-        ButtonCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
-    }
-
     val isHold = triggerMode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN
     val isDrag = triggerMode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD
 
+    val basePxX = offsetX * boxW * 0.43f
+    val basePxY = offsetY * boxH * 0.43f
+
     Box(
         modifier = Modifier
-            .align(alignment)
-            .padding(marginDp.dp)
-            .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+            .align(Alignment.Center)
+            .offset { IntOffset((basePxX + dragX).roundToInt(), (basePxY + dragY).roundToInt()) }
             .scale(scale)
             .size((sizeDp + 8f).dp),
         contentAlignment = Alignment.Center
@@ -905,12 +1015,25 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
                 .clip(CircleShape)
                 .background(if (reachedThreshold) Color(0xCC7C3AED) else Color(0x661E293B))
                 .border(
-                    width = if (reachedThreshold) 2.dp else 1.2.dp,
-                    color = if (reachedThreshold) Color.White else Color(0x80FFFFFF),
+                    width = if (reachedThreshold || isRepositioning) 2.dp else if (allowReposition) 1.6.dp else 1.2.dp,
+                    color = if (reachedThreshold || isRepositioning || allowReposition) Color(0xFFA78BFA) else Color(0x80FFFFFF),
                     shape = CircleShape
                 )
                 .then(
-                    if (interactive) {
+                    if (allowReposition) {
+                        Modifier.pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { isRepositioning = true },
+                                onDragEnd = { isRepositioning = false },
+                                onDragCancel = { isRepositioning = false }
+                            ) { change, amount ->
+                                change.consume()
+                                val nx = (latestOffsetX + amount.x / (boxW * 0.43f)).coerceIn(-0.88f, 0.88f)
+                                val ny = (latestOffsetY + amount.y / (boxH * 0.43f)).coerceIn(-0.88f, 0.88f)
+                                latestOnReposition(nx, ny)
+                            }
+                        }
+                    } else if (interactive) {
                         Modifier
                             .pointerInput(dragThresholdPx, triggerMode, holdDurationMs) {
                                 detectTapGestures(

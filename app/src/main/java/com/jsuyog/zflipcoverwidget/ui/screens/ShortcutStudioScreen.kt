@@ -44,10 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jsuyog.zflipcoverwidget.data.ButtonCorner
+import com.jsuyog.zflipcoverwidget.data.BatteryState
 import com.jsuyog.zflipcoverwidget.data.InstalledAppInfo
 import com.jsuyog.zflipcoverwidget.data.ShortcutIconType
+import com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode
 import com.jsuyog.zflipcoverwidget.data.WidgetConfig
+import com.jsuyog.zflipcoverwidget.ui.components.CoverScreenPreview
 import com.jsuyog.zflipcoverwidget.ui.components.GlassCard
 import com.jsuyog.zflipcoverwidget.ui.components.LabeledSlider
 import com.jsuyog.zflipcoverwidget.ui.components.PrimaryActionButton
@@ -67,13 +69,14 @@ import kotlin.math.roundToInt
 @Composable
 fun ShortcutStudioScreen(
     config: WidgetConfig,
+    battery: BatteryState = BatteryState(84, false),
     installedApps: List<InstalledAppInfo>,
     onUpdate: ((WidgetConfig) -> WidgetConfig) -> Unit,
     onSave: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
     var pickingForSlot by remember { mutableStateOf<Int?>(null) }
-    val tabs = listOf("Button 1", "Button 2", "Drag")
+    val tabs = listOf("Button 1", "Button 2", "Trigger")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
@@ -83,9 +86,38 @@ fun ShortcutStudioScreen(
     ) {
         StudioTopBar(
             title = "Shortcut Studio",
-            subtitle = "Drag inward to launch • tap only nudges as hint",
+            subtitle = "Drag either floating button anywhere on preview",
             onBack = onBack
         )
+
+        // LIVE 1:1 (4x4 grid) Preview with draggable floating buttons!
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                allowShortcutDrag = true,
+                liveBackgroundEdit = true,
+                aspectRatio = 1.0f,
+                onElementDrag = { target, nx, ny ->
+                    onUpdate { c ->
+                        when (target) {
+                            "button1" -> c.copy(button1OffsetX = nx, button1OffsetY = ny)
+                            "button2" -> c.copy(button2OffsetX = nx, button2OffsetY = ny)
+                            else -> c
+                        }
+                    }
+                },
+                modifier = Modifier.height(235.dp)
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
 
         Row(
             modifier = Modifier
@@ -113,7 +145,7 @@ fun ShortcutStudioScreen(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         Column(
             modifier = Modifier
@@ -126,18 +158,14 @@ fun ShortcutStudioScreen(
                     0 -> {
                         SettingToggleRow(
                             title = "Enable Primary Button",
-                            subtitle = "Main corner shortcut on cover screen",
                             checked = config.button1Enabled,
                             onCheckedChange = { on -> onUpdate { it.copy(button1Enabled = on) } }
                         )
                         if (config.button1Enabled) {
-                            Spacer(Modifier.height(6.dp))
                             AppPickerRow("Primary App", config.button1Label) { pickingForSlot = 1 }
-                            Spacer(Modifier.height(10.dp))
-                            IconTypeRow(config.button1Icon) { icon -> onUpdate { it.copy(button1Icon = icon) } }
-                            Spacer(Modifier.height(10.dp))
-                            CornerRow(config.button1Corner) { corner -> onUpdate { it.copy(button1Corner = corner) } }
                             Spacer(Modifier.height(8.dp))
+                            IconTypeRow(config.button1Icon) { icon -> onUpdate { it.copy(button1Icon = icon) } }
+                            Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LabeledSlider("Size", "${config.button1SizeDp.roundToInt()}dp", config.button1SizeDp, 32f..64f, Modifier.weight(1f)) { v ->
                                     onUpdate { it.copy(button1SizeDp = v) }
@@ -146,30 +174,42 @@ fun ShortcutStudioScreen(
                                     onUpdate { it.copy(button1Opacity = v) }
                                 }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledSlider("Pos X", "${(config.button1OffsetX * 100).roundToInt()}%", config.button1OffsetX, -0.88f..0.88f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button1OffsetX = v) }
+                                }
+                                LabeledSlider("Pos Y", "${(config.button1OffsetY * 100).roundToInt()}%", config.button1OffsetY, -0.88f..0.88f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button1OffsetY = v) }
+                                }
+                            }
                         }
                     }
 
                     1 -> {
                         SettingToggleRow(
                             title = "Enable Second Button",
-                            subtitle = "Optional shortcut in opposite corner",
                             checked = config.button2Enabled,
                             onCheckedChange = { on -> onUpdate { it.copy(button2Enabled = on) } }
                         )
                         if (config.button2Enabled) {
-                            Spacer(Modifier.height(6.dp))
                             AppPickerRow("Secondary App", config.button2Label) { pickingForSlot = 2 }
-                            Spacer(Modifier.height(10.dp))
-                            IconTypeRow(config.button2Icon) { icon -> onUpdate { it.copy(button2Icon = icon) } }
-                            Spacer(Modifier.height(10.dp))
-                            CornerRow(config.button2Corner) { corner -> onUpdate { it.copy(button2Corner = corner) } }
                             Spacer(Modifier.height(8.dp))
+                            IconTypeRow(config.button2Icon) { icon -> onUpdate { it.copy(button2Icon = icon) } }
+                            Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LabeledSlider("Size", "${config.button2SizeDp.roundToInt()}dp", config.button2SizeDp, 32f..64f, Modifier.weight(1f)) { v ->
                                     onUpdate { it.copy(button2SizeDp = v) }
                                 }
                                 LabeledSlider("Opacity", "${(config.button2Opacity * 100).roundToInt()}%", config.button2Opacity, 0.3f..1f, Modifier.weight(1f)) { v ->
                                     onUpdate { it.copy(button2Opacity = v) }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledSlider("Pos X", "${(config.button2OffsetX * 100).roundToInt()}%", config.button2OffsetX, -0.88f..0.88f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button2OffsetX = v) }
+                                }
+                                LabeledSlider("Pos Y", "${(config.button2OffsetY * 100).roundToInt()}%", config.button2OffsetY, -0.88f..0.88f, Modifier.weight(1f)) { v ->
+                                    onUpdate { it.copy(button2OffsetY = v) }
                                 }
                             }
                         }
@@ -182,7 +222,7 @@ fun ShortcutStudioScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.entries.forEach { mode ->
+                            ShortcutTriggerMode.entries.forEach { mode ->
                                 val active = config.shortcutTriggerMode == mode
                                 Box(
                                     modifier = Modifier
@@ -194,7 +234,7 @@ fun ShortcutStudioScreen(
                                             onUpdate {
                                                 it.copy(
                                                     shortcutTriggerMode = mode,
-                                                    shortcutHoldToOpen = mode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN
+                                                    shortcutHoldToOpen = mode == ShortcutTriggerMode.HOLD_TO_OPEN
                                                 )
                                             }
                                         }
@@ -212,7 +252,7 @@ fun ShortcutStudioScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         when (config.shortcutTriggerMode) {
-                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN -> {
+                            ShortcutTriggerMode.HOLD_TO_OPEN -> {
                                 LabeledSlider(
                                     label = "Hold Duration",
                                     valueText = "${config.shortcutHoldSeconds.roundToInt()}s",
@@ -222,12 +262,12 @@ fun ShortcutStudioScreen(
                                     onUpdate { it.copy(shortcutHoldSeconds = v.roundToInt().toFloat()) }
                                 }
                                 Text(
-                                    "Shows a circular loading ring around the button while holding on Cover Overlay & Preview.",
+                                    "Shows a circular loading ring around the button while holding in Cover Preview.",
                                     color = TextSecondary,
                                     fontSize = 11.5.sp
                                 )
                             }
-                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD -> {
+                            ShortcutTriggerMode.DRAG_INWARD -> {
                                 LabeledSlider(
                                     label = "Drag Threshold",
                                     valueText = "${config.dragThresholdDp.roundToInt()}dp",
@@ -237,21 +277,21 @@ fun ShortcutStudioScreen(
                                     onUpdate { it.copy(dragThresholdDp = v) }
                                 }
                                 Text(
-                                    "Drag inward past threshold to launch. Springs back if released early.",
+                                    "Drag inward past threshold to launch. On Home Screen widgets, tap the button area.",
                                     color = TextSecondary,
                                     fontSize = 11.5.sp
                                 )
                             }
-                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DOUBLE_TAP -> {
+                            ShortcutTriggerMode.DOUBLE_TAP -> {
                                 Text(
-                                    "Double-tap the floating button to launch its assigned app (works on both Home Screen Widget & Cover Overlay).",
+                                    "Double-tap the floating button to launch its assigned app on the Home Screen Widget & Preview.",
                                     color = TextSecondary,
                                     fontSize = 12.sp
                                 )
                             }
-                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.TRIPLE_TAP -> {
+                            ShortcutTriggerMode.TRIPLE_TAP -> {
                                 Text(
-                                    "Triple-tap the floating button to launch its assigned app (works on both Home Screen Widget & Cover Overlay).",
+                                    "Triple-tap the floating button to launch its assigned app on the Home Screen Widget & Preview.",
                                     color = TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -260,6 +300,7 @@ fun ShortcutStudioScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
 
         PrimaryActionButton(
@@ -296,13 +337,13 @@ private fun AppPickerRow(title: String, selectedLabel: String, onClick: () -> Un
             .clip(RoundedCornerShape(12.dp))
             .background(SurfaceElevated)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Apps, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(19.dp))
+        Icon(Icons.Rounded.Apps, contentDescription = null, tint = AccentVioletLight, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(title, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(selectedLabel.ifBlank { "Default Camera" }, color = AccentVioletLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(selectedLabel.ifBlank { "Default Camera" }, color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary)
     }
 }
@@ -327,34 +368,14 @@ private fun IconTypeRow(selected: ShortcutIconType, onSelect: (ShortcutIconType)
             val active = icon == selected
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(if (active) AccentViolet else SurfaceElevated)
                     .border(1.dp, if (active) Color.White else BorderSubtle, CircleShape)
                     .clickable { onSelect(icon) },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(shortcutIconVector(icon), contentDescription = icon.displayName, tint = Color.White, modifier = Modifier.size(19.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CornerRow(selected: ButtonCorner, onSelect: (ButtonCorner) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ButtonCorner.entries.forEach { corner ->
-            val active = corner == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) AccentViolet else SurfaceElevated)
-                    .clickable { onSelect(corner) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(corner.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
+                Icon(shortcutIconVector(icon), contentDescription = icon.displayName, tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }

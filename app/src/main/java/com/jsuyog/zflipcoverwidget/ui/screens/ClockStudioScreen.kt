@@ -86,28 +86,33 @@ fun ClockStudioScreen(
             onBack = onBack
         )
 
-        // FULL-WIDTH pinned preview
-        CoverScreenPreview(
-            config = config,
-            battery = battery,
-            interactive = false,
-            allowElementDrag = true,
-            liveBackgroundEdit = true,
-            aspectRatio = 1.28f,
-            animationTrigger = animReplay,
-            onElementDrag = { target, x, y ->
-                onUpdate { c ->
-                    when (target) {
-                        "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
-                        "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
-                        else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
-                    }
-                }
-            },
+        // 1:1 (4x4 grid) pinned preview
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                allowElementDrag = true,
+                liveBackgroundEdit = true,
+                aspectRatio = 1.0f,
+                animationTrigger = animReplay,
+                onElementDrag = { target, x, y ->
+                    onUpdate { c ->
+                        when (target) {
+                            "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
+                            "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
+                            else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
+                        }
+                    }
+                },
+                modifier = Modifier.height(250.dp)
+            )
+        }
 
         Spacer(Modifier.height(10.dp))
 

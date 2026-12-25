@@ -1,8 +1,5 @@
 package com.jsuyog.zflipcoverwidget.ui.screens
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jsuyog.zflipcoverwidget.BuildConfig
 import com.jsuyog.zflipcoverwidget.data.WidgetConfig
+import com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver
 import com.jsuyog.zflipcoverwidget.ui.DeviceStatus
 import com.jsuyog.zflipcoverwidget.ui.components.GlassCard
 import com.jsuyog.zflipcoverwidget.ui.components.SettingToggleRow
@@ -56,7 +54,7 @@ fun SettingsScreen(
     onResetOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
-    var showTroubleshoot by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { onRefreshStatus() }
 
@@ -67,7 +65,7 @@ fun SettingsScreen(
     ) {
         StudioTopBar(
             title = "Settings",
-            subtitle = "Visibility switches, permissions & privacy"
+            subtitle = "UPI & Banking Safe • No Accessibility permission required"
         )
 
         Column(
@@ -76,9 +74,9 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            GlassCard {
-                Text("Cover Screen Visibility", color = AccentVioletLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
+            GlassCard(paddingDp = 12) {
+                Text("Widget Visibility", color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
                 SettingToggleRow(
                     title = "Show Time",
                     subtitle = "Hidden items take no space or taps",
@@ -87,7 +85,7 @@ fun SettingsScreen(
                 )
                 SettingToggleRow(
                     title = "Show Date",
-                    subtitle = if (!config.showTime && !config.showDate) "Alarm tap is now disabled" else "Tap to open alarms",
+                    subtitle = if (!config.showTime && !config.showDate) "Clock tap disabled" else "Tap to run configured action",
                     checked = config.showDate,
                     onCheckedChange = { on -> onUpdateAndSave { it.copy(showDate = on) } }
                 )
@@ -97,69 +95,59 @@ fun SettingsScreen(
                     checked = config.showBattery,
                     onCheckedChange = { on -> onUpdateAndSave { it.copy(showBattery = on) } }
                 )
-                SettingToggleRow(
-                    title = "Styled Accessibility Overlay",
-                    subtitle = "Enables custom fonts, animations & swipe shortcuts",
-                    checked = config.overlayEnabled,
-                    onCheckedChange = { on -> onUpdateAndSave { it.copy(overlayEnabled = on) } }
-                )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            GlassCard {
-                Text("Permissions Status", color = AccentVioletLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
+            GlassCard(paddingDp = 12) {
+                Text("Permissions (UPI & Bank Safe)", color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
                 PermissionLinkRow(
                     title = "Accessibility Service",
-                    status = if (deviceStatus.accessibilityEnabled) "Active" else "Off",
+                    status = "Removed ✓",
+                    isGood = true
+                ) {}
+                Spacer(Modifier.height(8.dp))
+                PermissionLinkRow(
+                    title = "Lock Screen Admin (Optional)",
+                    status = if (deviceStatus.accessibilityEnabled) "Active" else "Enable ▸",
                     isGood = deviceStatus.accessibilityEnabled
                 ) {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                }
-                Spacer(Modifier.height(10.dp))
-                PermissionLinkRow(
-                    title = "Display Over Other Apps",
-                    status = if (deviceStatus.overlayPermissionGranted) "Allowed" else "Off",
-                    isGood = deviceStatus.overlayPermissionGranted
-                ) {
                     runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                        )
+                        context.startActivity(CoverDeviceAdminReceiver.buildEnableIntent(context))
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showTroubleshoot = true }
+                        .clickable { showHelp = true }
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Permission Troubleshooting Guide", color = TextPrimary, fontSize = 14.sp)
+                    Text("Why UPI & Bank Apps Work Now", color = TextPrimary, fontSize = 13.5.sp)
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            GlassCard {
-                Text("About & Privacy", color = AccentVioletLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
+            GlassCard(paddingDp = 12) {
+                Text("About & Privacy", color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Version", color = TextSecondary, fontSize = 13.5.sp)
-                    Text("v${BuildConfig.VERSION_NAME}", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Version", color = TextSecondary, fontSize = 13.sp)
+                    Text("v${BuildConfig.VERSION_NAME}", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Privacy guarantee: Selected photos and custom fonts remain strictly on your device. The Accessibility Service has canRetrieveWindowContent=\"false\" and never reads screen content.",
+                    "All photos and custom fonts stay strictly on your device. Accessibility Service and Display Over Other Apps permissions have been completely removed so PhonePe, GPay, Paytm, BHIM & banking apps open normally.",
                     color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,32 +156,32 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Run Onboarding Setup Again", color = AccentVioletLight, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Run Onboarding Setup Again", color = AccentVioletLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = AccentVioletLight)
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 
-    if (showTroubleshoot) {
+    if (showHelp) {
         AlertDialog(
-            onDismissRequest = { showTroubleshoot = false },
+            onDismissRequest = { showHelp = false },
             containerColor = SurfaceCard,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
-            title = { Text("Permission Troubleshooting") },
+            title = { Text("UPI & Banking Compatibility") },
             text = {
                 Text(
-                    "• On Samsung One UI, if the Accessibility Service turns off after a reboot or update, open Settings → Accessibility → Installed apps → Z Flip Cover Widget and re-enable it.\n\n" +
-                        "• Set Battery usage to \"Unrestricted\" for this app so One UI doesn't pause the cover overlay.\n\n" +
-                        "• Add the Z Flip Cover Widget from your cover screen widget picker as the fallback widget underneath the overlay.\n\n" +
-                        "• On Android 13+, if Accessibility is greyed out (Restricted setting), open App Info → ⋮ menu → Allow restricted settings."
+                    "Starting in v1.0.7, this app no longer uses Android Accessibility Service or Overlay permissions.\n\n" +
+                        "• PhonePe, Google Pay, Paytm, BHIM & banking apps will NOT be blocked.\n" +
+                        "• Double-tap to Lock Screen uses standard Android Device Admin (optional — only enable it if you want double-tap lock).\n" +
+                        "• To uninstall later while Device Admin is active, disable it in Settings → Security → Device admin apps."
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showTroubleshoot = false }) {
+                TextButton(onClick = { showHelp = false }) {
                     Text("Got it", color = AccentVioletLight)
                 }
             }
@@ -216,12 +204,12 @@ private fun PermissionLinkRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = TextPrimary, fontSize = 14.sp)
+        Text(title, color = TextPrimary, fontSize = 13.5.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 status,
                 color = if (isGood) SuccessGreen else WarningAmber,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary)

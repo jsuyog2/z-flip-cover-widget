@@ -73,6 +73,13 @@ class SettingsRepository(private val context: Context) {
         val BG_BORDER_BLUR = floatPreferencesKey("bg_border_blur")
         val BG_CORNER_RADIUS = floatPreferencesKey("bg_corner_radius")
         val BG_FRAME_EFFECT = stringPreferencesKey("bg_frame_effect")
+        val BG_EDGE_FADE = floatPreferencesKey("bg_edge_fade")
+        val BG_FADE_LEFT = booleanPreferencesKey("bg_fade_left")
+        val BG_FADE_RIGHT = booleanPreferencesKey("bg_fade_right")
+        val BG_FADE_TOP = booleanPreferencesKey("bg_fade_top")
+        val BG_FADE_BOTTOM = booleanPreferencesKey("bg_fade_bottom")
+        val BG_VIGNETTE = floatPreferencesKey("bg_vignette")
+        val BG_GRAYSCALE = booleanPreferencesKey("bg_grayscale")
         val BG_VERSION = longPreferencesKey("bg_version")
 
         val BTN1_ENABLED = booleanPreferencesKey("btn1_enabled")
@@ -82,6 +89,8 @@ class SettingsRepository(private val context: Context) {
         val BTN1_CORNER = stringPreferencesKey("btn1_corner")
         val BTN1_SIZE = floatPreferencesKey("btn1_size")
         val BTN1_OPACITY = floatPreferencesKey("btn1_opacity")
+        val BTN1_X = floatPreferencesKey("btn1_x")
+        val BTN1_Y = floatPreferencesKey("btn1_y")
 
         val BTN2_ENABLED = booleanPreferencesKey("btn2_enabled")
         val BTN2_PKG = stringPreferencesKey("btn2_pkg")
@@ -90,6 +99,8 @@ class SettingsRepository(private val context: Context) {
         val BTN2_CORNER = stringPreferencesKey("btn2_corner")
         val BTN2_SIZE = floatPreferencesKey("btn2_size")
         val BTN2_OPACITY = floatPreferencesKey("btn2_opacity")
+        val BTN2_X = floatPreferencesKey("btn2_x")
+        val BTN2_Y = floatPreferencesKey("btn2_y")
 
         val DRAG_THRESHOLD = floatPreferencesKey("drag_threshold")
         val SHORTCUT_TRIGGER_MODE = stringPreferencesKey("shortcut_trigger_mode")
@@ -162,6 +173,13 @@ class SettingsRepository(private val context: Context) {
             bgBorderBlur = p[Keys.BG_BORDER_BLUR] ?: 0f,
             bgCornerRadiusDp = p[Keys.BG_CORNER_RADIUS] ?: 24f,
             bgFrameEffect = enumOrDefault(p[Keys.BG_FRAME_EFFECT], FrameEffect.NONE),
+            bgEdgeFadeStrength = p[Keys.BG_EDGE_FADE] ?: 0f,
+            bgFadeLeft = p[Keys.BG_FADE_LEFT] ?: true,
+            bgFadeRight = p[Keys.BG_FADE_RIGHT] ?: true,
+            bgFadeTop = p[Keys.BG_FADE_TOP] ?: true,
+            bgFadeBottom = p[Keys.BG_FADE_BOTTOM] ?: true,
+            bgVignetteStrength = p[Keys.BG_VIGNETTE] ?: 0f,
+            bgGrayscale = p[Keys.BG_GRAYSCALE] ?: false,
             bgVersion = p[Keys.BG_VERSION] ?: 0L,
 
             button1Enabled = p[Keys.BTN1_ENABLED] ?: true,
@@ -171,6 +189,8 @@ class SettingsRepository(private val context: Context) {
             button1Corner = enumOrDefault(p[Keys.BTN1_CORNER], ButtonCorner.BOTTOM_LEFT),
             button1SizeDp = p[Keys.BTN1_SIZE] ?: 46f,
             button1Opacity = p[Keys.BTN1_OPACITY] ?: 0.92f,
+            button1OffsetX = p[Keys.BTN1_X] ?: -0.72f,
+            button1OffsetY = p[Keys.BTN1_Y] ?: 0.72f,
 
             button2Enabled = p[Keys.BTN2_ENABLED] ?: true,
             button2Package = p[Keys.BTN2_PKG] ?: "",
@@ -179,6 +199,8 @@ class SettingsRepository(private val context: Context) {
             button2Corner = enumOrDefault(p[Keys.BTN2_CORNER], ButtonCorner.BOTTOM_RIGHT),
             button2SizeDp = p[Keys.BTN2_SIZE] ?: 46f,
             button2Opacity = p[Keys.BTN2_OPACITY] ?: 0.92f,
+            button2OffsetX = p[Keys.BTN2_X] ?: 0.72f,
+            button2OffsetY = p[Keys.BTN2_Y] ?: 0.72f,
 
             dragThresholdDp = p[Keys.DRAG_THRESHOLD] ?: 52f,
             shortcutTriggerMode = enumOrDefault(p[Keys.SHORTCUT_TRIGGER_MODE], ShortcutTriggerMode.DRAG_INWARD),
@@ -252,6 +274,13 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_BORDER_BLUR] = c.bgBorderBlur
             p[Keys.BG_CORNER_RADIUS] = c.bgCornerRadiusDp
             p[Keys.BG_FRAME_EFFECT] = c.bgFrameEffect.name
+            p[Keys.BG_EDGE_FADE] = c.bgEdgeFadeStrength
+            p[Keys.BG_FADE_LEFT] = c.bgFadeLeft
+            p[Keys.BG_FADE_RIGHT] = c.bgFadeRight
+            p[Keys.BG_FADE_TOP] = c.bgFadeTop
+            p[Keys.BG_FADE_BOTTOM] = c.bgFadeBottom
+            p[Keys.BG_VIGNETTE] = c.bgVignetteStrength
+            p[Keys.BG_GRAYSCALE] = c.bgGrayscale
             p[Keys.BG_VERSION] = c.bgVersion
 
             p[Keys.BTN1_ENABLED] = c.button1Enabled
@@ -261,6 +290,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BTN1_CORNER] = c.button1Corner.name
             p[Keys.BTN1_SIZE] = c.button1SizeDp
             p[Keys.BTN1_OPACITY] = c.button1Opacity
+            p[Keys.BTN1_X] = c.button1OffsetX
+            p[Keys.BTN1_Y] = c.button1OffsetY
 
             p[Keys.BTN2_ENABLED] = c.button2Enabled
             p[Keys.BTN2_PKG] = c.button2Package
@@ -269,6 +300,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BTN2_CORNER] = c.button2Corner.name
             p[Keys.BTN2_SIZE] = c.button2SizeDp
             p[Keys.BTN2_OPACITY] = c.button2Opacity
+            p[Keys.BTN2_X] = c.button2OffsetX
+            p[Keys.BTN2_Y] = c.button2OffsetY
 
             p[Keys.DRAG_THRESHOLD] = c.dragThresholdDp
             p[Keys.SHORTCUT_TRIGGER_MODE] = c.shortcutTriggerMode.name

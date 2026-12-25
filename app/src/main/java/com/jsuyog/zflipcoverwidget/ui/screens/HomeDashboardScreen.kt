@@ -119,17 +119,22 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Full-width Live Preview
-        CoverScreenPreview(
-            config = config,
-            battery = battery,
-            interactive = false,
-            liveBackgroundEdit = true,
-            aspectRatio = 1.32f,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenPreview() }
-        )
+        // 1:1 (4x4 grid) Live Preview
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                liveBackgroundEdit = true,
+                aspectRatio = 1.0f,
+                modifier = Modifier
+                    .height(255.dp)
+                    .clickable { onOpenPreview() }
+            )
+        }
 
         Spacer(Modifier.height(5.dp))
         Row(

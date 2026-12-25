@@ -44,6 +44,7 @@ import com.jsuyog.zflipcoverwidget.ui.components.GlassCard
 import com.jsuyog.zflipcoverwidget.ui.components.LabeledSlider
 import com.jsuyog.zflipcoverwidget.ui.components.PrimaryActionButton
 import com.jsuyog.zflipcoverwidget.ui.components.SecondaryActionButton
+import com.jsuyog.zflipcoverwidget.ui.components.SettingToggleRow
 import com.jsuyog.zflipcoverwidget.ui.components.StudioTopBar
 import com.jsuyog.zflipcoverwidget.ui.theme.AccentViolet
 import com.jsuyog.zflipcoverwidget.ui.theme.BgDark
@@ -70,7 +71,7 @@ fun BackgroundStudioScreen(
         if (uri != null) onPickPhoto(uri)
     }
 
-    val tabs = listOf("Adjust", "Frame", "Border")
+    val tabs = listOf("Adjust", "Frame", "Edge", "Border")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
@@ -80,25 +81,30 @@ fun BackgroundStudioScreen(
     ) {
         StudioTopBar(
             title = "Background Studio",
-            subtitle = "Live edits apply instantly • tap Save BG to flatten",
+            subtitle = "4×4 (1:1) live editor • tap Save BG to apply",
             onBack = onBack
         )
 
-        // Full-width live preview
-        CoverScreenPreview(
-            config = config,
-            battery = battery,
-            interactive = false,
-            liveBackgroundEdit = true,
-            aspectRatio = 1.25f,
+        // Full 1:1 (4x4 grid) live preview
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CoverScreenPreview(
+                config = config,
+                battery = battery,
+                interactive = false,
+                liveBackgroundEdit = true,
+                aspectRatio = 1.0f,
+                modifier = Modifier.height(255.dp)
+            )
+        }
 
         Spacer(Modifier.height(10.dp))
 
-        // Compact 3 Tabs so user barely needs to scroll!
+        // 4 Tabs: Adjust | Frame | Edge | Border
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -123,7 +129,7 @@ fun BackgroundStudioScreen(
                     Text(
                         title,
                         color = if (active) Color.White else TextSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -214,6 +220,42 @@ fun BackgroundStudioScreen(
                     }
 
                     2 -> {
+                        // NEW EDGE TAB: Soft Merge / Feather + Left/Right/Top/Bottom toggles + Vignette + B&W
+                        LabeledSlider(
+                            label = "Edge Merge / Feather",
+                            valueText = "${(config.bgEdgeFadeStrength * 100).roundToInt()}%",
+                            value = config.bgEdgeFadeStrength,
+                            valueRange = 0f..0.48f
+                        ) { v ->
+                            onUpdate { it.copy(bgEdgeFadeStrength = v) }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Feather Sides", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            EdgeSideChip("Left", config.bgFadeLeft, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeLeft = !it.bgFadeLeft) } }
+                            EdgeSideChip("Right", config.bgFadeRight, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeRight = !it.bgFadeRight) } }
+                            EdgeSideChip("Top", config.bgFadeTop, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeTop = !it.bgFadeTop) } }
+                            EdgeSideChip("Bottom", config.bgFadeBottom, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeBottom = !it.bgFadeBottom) } }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LabeledSlider(
+                            label = "Vignette",
+                            valueText = "${(config.bgVignetteStrength * 100).roundToInt()}%",
+                            value = config.bgVignetteStrength,
+                            valueRange = 0f..0.85f
+                        ) { v ->
+                            onUpdate { it.copy(bgVignetteStrength = v) }
+                        }
+                        SettingToggleRow(
+                            title = "Black & White Filter",
+                            subtitle = "Clean monochrome photo effect",
+                            checked = config.bgGrayscale,
+                            onCheckedChange = { on -> onUpdate { it.copy(bgGrayscale = on) } }
+                        )
+                    }
+
+                    3 -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LabeledSlider("Width", "${config.bgBorderWidthDp.roundToInt()}dp", config.bgBorderWidthDp, 0f..16f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgBorderWidthDp = v) }
@@ -261,5 +303,30 @@ fun BackgroundStudioScreen(
                 modifier = Modifier.weight(1.2f).height(46.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun EdgeSideChip(
+    label: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (active) AccentViolet else SurfaceElevated)
+            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (active) Color.White else TextPrimary,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

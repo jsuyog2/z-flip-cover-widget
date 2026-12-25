@@ -185,14 +185,7 @@ fun OnboardingFlow(
             confirmButton = {
                 TextButton(onClick = {
                     showConsentFor = null
-                    val intent = if (isAcc) {
-                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    } else {
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                    }
+                    val intent = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.buildEnableIntent(context)
                     runCatching { context.startActivity(intent) }
                 }) {
                     Text("Agree & Open Settings", color = AccentVioletLight, fontWeight = FontWeight.Bold)

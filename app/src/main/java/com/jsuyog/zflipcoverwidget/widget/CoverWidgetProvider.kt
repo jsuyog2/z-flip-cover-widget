@@ -171,7 +171,7 @@ class CoverWidgetProvider : AppWidgetProvider() {
             context = context,
             action = action,
             targetPackage = pkg,
-            onLockScreen = { CoverAccessibilityService.requestLockScreen() }
+            onLockScreen = { com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.requestLockScreen(context) }
         )
     }
 
@@ -184,9 +184,9 @@ class CoverWidgetProvider : AppWidgetProvider() {
         val battery = runCatching { BatteryMonitor.readCurrent(context) }
             .getOrDefault(BatteryState(100, false))
 
-        // Render CRISP high-res 900x866 ARGB_8888 PNG served via FileProvider (zero Binder limit!)
+        // Render CRISP high-res 900x900 ARGB_8888 1:1 PNG served via FileProvider
         val hdBitmap = runCatching {
-            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = 900, heightPx = 866)
+            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = 900, heightPx = 900)
         }.getOrNull()
 
         val imageUri = hdBitmap?.let { saveRenderPngAndGrantUri(context, it) }
@@ -198,8 +198,7 @@ class CoverWidgetProvider : AppWidgetProvider() {
                 if (imageUri != null) {
                     views.setImageViewUri(R.id.widget_bg_image, imageUri)
                 } else if (hdBitmap != null) {
-                    // Fallback compact scaled bitmap
-                    val small = Bitmap.createScaledBitmap(hdBitmap, 420, 404, true)
+                    val small = Bitmap.createScaledBitmap(hdBitmap, 420, 420, true)
                     views.setImageViewBitmap(R.id.widget_bg_image, small)
                 }
 
@@ -224,10 +223,10 @@ class CoverWidgetProvider : AppWidgetProvider() {
                 }
 
                 val sc1Cell = if (config.button1Enabled) {
-                    if (config.button1Corner == ButtonCorner.BOTTOM_LEFT) 6 else 8
+                    offsetToCellIndex(config.button1OffsetX, config.button1OffsetY)
                 } else -1
                 val sc2Cell = if (config.button2Enabled) {
-                    if (config.button2Corner == ButtonCorner.BOTTOM_LEFT) 6 else 8
+                    offsetToCellIndex(config.button2OffsetX, config.button2OffsetY)
                 } else -1
 
                 for (i in cellIds.indices) {
