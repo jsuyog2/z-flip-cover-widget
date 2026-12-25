@@ -99,9 +99,9 @@ class CoverWidgetProvider : AppWidgetProvider() {
             val lastMs = prefs.getLong(keyMs, 0L)
             val count = if (now - lastMs <= MULTI_TAP_WINDOW_MS) prefs.getInt(keyCnt, 0) + 1 else 1
             if (count >= requiredTaps) {
-                prefs.edit().putInt(keyCnt, 0).putLong(keyMs, 0L).apply()
+                prefs.edit().putInt(keyCnt, 0).putLong(keyMs, 0L).commit()
             } else {
-                prefs.edit().putInt(keyCnt, count).putLong(keyMs, now).apply()
+                prefs.edit().putInt(keyCnt, count).putLong(keyMs, now).commit()
                 return
             }
         }
@@ -120,6 +120,8 @@ class CoverWidgetProvider : AppWidgetProvider() {
 
     /**
      * Background taps ONLY trigger Double Tap or Triple Tap — single tap does NOTHING!
+     * Uses synchronous commit(), a 700ms One UI-friendly window, and goAsync() so the
+     * delayed triple-tap disambiguation runnable is never dropped by Android.
      */
     private fun handleBackgroundTap(context: Context) {
         val prefs = context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE)
@@ -131,42 +133,70 @@ class CoverWidgetProvider : AppWidgetProvider() {
         prefs.edit()
             .putLong(KEY_LAST_TAP_MS, now)
             .putInt(KEY_TAP_COUNT, newCount)
-            .apply()
+            .commit()
 
         val config = readConfig(context)
-        scheduledTapRunnable?.let { mainHandler.removeCallbacks(it) }
+        cancelScheduledTap()
 
         if (newCount >= 3) {
-            prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
-            scheduledTapRunnable = null
+            prefs.edit().putInt(KEY_TAP_COUNT, 0).putLong(KEY_LAST_TAP_MS, 0L).commit()
             executeWidgetAction(context, config.tripleTapAction, config.tripleTapAppPackage)
         } else if (newCount == 2) {
             if (config.tripleTapAction == GestureAction.NONE) {
-                prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
-                scheduledTapRunnable = null
+                prefs.edit().putInt(KEY_TAP_COUNT, 0).putLong(KEY_LAST_TAP_MS, 0L).commit()
                 executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
             } else {
+                val pendingResult = goAsync()
+                scheduledPendingResult = pendingResult
                 val r = Runnable {
-                    val count = prefs.getInt(KEY_TAP_COUNT, 0)
-                    prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
-                    if (count == 2) {
-                        executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
+                    try {
+                        val count = prefs.getInt(KEY_TAP_COUNT, 0)
+                        if (count == 2) {
+                            prefs.edit().putInt(KEY_TAP_COUNT, 0).putLong(KEY_LAST_TAP_MS, 0L).commit()
+                            executeWidgetAction(context, config.doubleTapAction, config.doubleTapAppPackage)
+                        }
+                    } finally {
+                        scheduledTapRunnable = null
+                        if (scheduledPendingResult === pendingResult) {
+                            scheduledPendingResult = null
+                        }
+                        runCatching { pendingResult.finish() }
                     }
                 }
                 scheduledTapRunnable = r
                 mainHandler.postDelayed(r, TRIPLE_TAP_WAIT_MS)
             }
         } else {
-            // Single tap on background: reset after multi-tap window, DO NOT open any app!
+            // Single tap on background: do nothing, just let the multi-tap window expire
             val r = Runnable {
-                prefs.edit().putInt(KEY_TAP_COUNT, 0).apply()
+                val elapsed = System.currentTimeMillis() - prefs.getLong(KEY_LAST_TAP_MS, 0L)
+                if (elapsed >= MULTI_TAP_WINDOW_MS) {
+                    prefs.edit().putInt(KEY_TAP_COUNT, 0).commit()
+                }
             }
             scheduledTapRunnable = r
-            mainHandler.postDelayed(r, MULTI_TAP_WINDOW_MS + 40L)
+            mainHandler.postDelayed(r, MULTI_TAP_WINDOW_MS + 60L)
         }
     }
 
     private fun executeWidgetAction(context: Context, action: GestureAction, pkg: String) {
+        if (action == GestureAction.LOCK_SCREEN) {
+            val locked = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.requestLockScreen(context)
+            if (!locked) {
+                android.widget.Toast.makeText(
+                    context,
+                    "Activate Lock Screen Admin (UPI-safe) to enable double-tap lock",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                runCatching {
+                    val enableIntent = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver
+                        .buildEnableIntent(context)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(enableIntent)
+                }
+            }
+            return
+        }
         CoverActionExecutor.executeAction(
             context = context,
             action = action,
@@ -318,11 +348,21 @@ class CoverWidgetProvider : AppWidgetProvider() {
         private const val TAP_PREFS = "widget_tap_prefs"
         private const val KEY_LAST_TAP_MS = "last_tap_ms"
         private const val KEY_TAP_COUNT = "tap_count"
-        private const val MULTI_TAP_WINDOW_MS = 480L
-        private const val TRIPLE_TAP_WAIT_MS = 360L
+        private const val MULTI_TAP_WINDOW_MS = 700L
+        private const val TRIPLE_TAP_WAIT_MS = 450L
 
         private val mainHandler = Handler(Looper.getMainLooper())
         private var scheduledTapRunnable: Runnable? = null
+        private var scheduledPendingResult: PendingResult? = null
+
+        private fun cancelScheduledTap() {
+            scheduledTapRunnable?.let { mainHandler.removeCallbacks(it) }
+            scheduledTapRunnable = null
+            scheduledPendingResult?.let { pr ->
+                scheduledPendingResult = null
+                runCatching { pr.finish() }
+            }
+        }
 
         fun updateAllWidgets(context: Context) {
             runCatching {
