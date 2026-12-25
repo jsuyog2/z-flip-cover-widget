@@ -80,6 +80,8 @@ class SettingsRepository(private val context: Context) {
         val BG_FADE_BOTTOM = booleanPreferencesKey("bg_fade_bottom")
         val BG_VIGNETTE = floatPreferencesKey("bg_vignette")
         val BG_GRAYSCALE = booleanPreferencesKey("bg_grayscale")
+        val BG_CROP_SHAPE = stringPreferencesKey("bg_crop_shape")
+        val BG_SHAPE_BLUR = floatPreferencesKey("bg_shape_blur")
         val BG_VERSION = longPreferencesKey("bg_version")
 
         val BTN1_ENABLED = booleanPreferencesKey("btn1_enabled")
@@ -180,6 +182,8 @@ class SettingsRepository(private val context: Context) {
             bgFadeBottom = p[Keys.BG_FADE_BOTTOM] ?: true,
             bgVignetteStrength = p[Keys.BG_VIGNETTE] ?: 0f,
             bgGrayscale = p[Keys.BG_GRAYSCALE] ?: false,
+            bgCropShape = enumOrDefault(p[Keys.BG_CROP_SHAPE], ImageCropShape.SQUARE),
+            bgShapeBlurDp = p[Keys.BG_SHAPE_BLUR] ?: 0f,
             bgVersion = p[Keys.BG_VERSION] ?: 0L,
 
             button1Enabled = p[Keys.BTN1_ENABLED] ?: true,
@@ -281,6 +285,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_FADE_BOTTOM] = c.bgFadeBottom
             p[Keys.BG_VIGNETTE] = c.bgVignetteStrength
             p[Keys.BG_GRAYSCALE] = c.bgGrayscale
+            p[Keys.BG_CROP_SHAPE] = c.bgCropShape.name
+            p[Keys.BG_SHAPE_BLUR] = c.bgShapeBlurDp
             p[Keys.BG_VERSION] = c.bgVersion
 
             p[Keys.BTN1_ENABLED] = c.button1Enabled

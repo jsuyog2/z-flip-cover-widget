@@ -220,7 +220,41 @@ fun BackgroundStudioScreen(
                     }
 
                     2 -> {
-                        // NEW EDGE TAB: Soft Merge / Feather + Left/Right/Top/Bottom toggles + Vignette + B&W
+                        // Shape Crop + Perimeter Blur (Heart, Circle, Square, Oval, Diamond, Hexagon, Star)
+                        Text("Crop Shape", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(6.dp))
+                        val shapeRows = com.jsuyog.zflipcoverwidget.data.ImageCropShape.entries.chunked(4)
+                        shapeRows.forEach { rowShapes ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowShapes.forEach { shape ->
+                                    EdgeSideChip(
+                                        label = shape.displayName,
+                                        active = config.bgCropShape == shape,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        onUpdate { it.copy(bgCropShape = shape) }
+                                    }
+                                }
+                                repeat(4 - rowShapes.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        LabeledSlider(
+                            label = "Shape Border Blur",
+                            valueText = "${config.bgShapeBlurDp.roundToInt()}dp",
+                            value = config.bgShapeBlurDp,
+                            valueRange = 0f..36f
+                        ) { v ->
+                            onUpdate { it.copy(bgShapeBlurDp = v) }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // Soft Merge / Feather + Left/Right/Top/Bottom toggles + Vignette + B&W
                         LabeledSlider(
                             label = "Edge Merge / Feather",
                             valueText = "${(config.bgEdgeFadeStrength * 100).roundToInt()}%",

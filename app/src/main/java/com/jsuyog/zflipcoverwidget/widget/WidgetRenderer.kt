@@ -285,11 +285,14 @@ object WidgetRenderer {
             else -> Unit
         }
 
-        val clip = Path().apply { addRoundRect(photoRect, cornerPx, cornerPx, Path.Direction.CW) }
+        val shapeBlurPx = config.bgShapeBlurDp * scale * 2.4f
+        val clip = ImageShapeHelper.buildShapePath(config.bgCropShape, photoRect, cornerPx)
 
-        // Save offscreen layer so DST_IN edge feathering masks ONLY the photo cleanly onto transparency!
+        // Save offscreen layer so shape feathering & DST_IN edge fade mask ONLY the photo onto transparency!
         val layerSave = canvas.saveLayer(photoRect, null)
-        canvas.clipPath(clip)
+        if (shapeBlurPx <= 0.5f) {
+            canvas.clipPath(clip)
+        }
 
         val srcW = source.width.toFloat()
         val srcH = source.height.toFloat()
@@ -393,9 +396,26 @@ object WidgetRenderer {
                 canvas.drawRect(photoRect, maskPaint)
             }
         }
+        // Shape-perimeter feathered blur mask (works for Heart, Circle, Square, Oval, Diamond, Hexagon, Star!)
+        if (shapeBlurPx > 0.5f) {
+            val localRect = RectF(0f, 0f, photoRect.width(), photoRect.height())
+            val maskBitmap = ImageShapeHelper.createFeatheredMaskBitmap(
+                width = photoRect.width().toInt().coerceAtLeast(1),
+                height = photoRect.height().toInt().coerceAtLeast(1),
+                shape = config.bgCropShape,
+                rect = localRect,
+                cornerRadiusPx = cornerPx,
+                blurPx = shapeBlurPx
+            )
+            val shapeMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            }
+            canvas.drawBitmap(maskBitmap, photoRect.left, photoRect.top, shapeMaskPaint)
+            maskBitmap.recycle()
+        }
         canvas.restoreToCount(layerSave)
 
-        // Border with outer BlurMaskFilter (never paints a dark band inside the photo!)
+        // Border following the exact crop shape contour with outer BlurMaskFilter
         if (config.bgBorderWidthDp > 0.5f) {
             val strokePx = config.bgBorderWidthDp * scale * 1.8f
             val baseColor = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
@@ -406,6 +426,7 @@ object WidgetRenderer {
                 photoRect.right - inset,
                 photoRect.bottom - inset
             )
+            val borderPath = ImageShapeHelper.buildShapePath(config.bgCropShape, borderRect, cornerPx)
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = strokePx
@@ -415,7 +436,7 @@ object WidgetRenderer {
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
                 }
             }
-            canvas.drawRoundRect(borderRect, cornerPx, cornerPx, borderPaint)
+            canvas.drawPath(borderPath, borderPaint)
         }
     }
 

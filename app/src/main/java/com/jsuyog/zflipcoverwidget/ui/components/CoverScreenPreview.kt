@@ -757,6 +757,29 @@ private fun LiveStyledBackgroundImage(
                         }
                     }
                 }
+
+                // Crop Shape + Perimeter Feathered Blur Mask (matches WidgetRenderer.kt!)
+                val needsShapeMask = config.bgCropShape != com.jsuyog.zflipcoverwidget.data.ImageCropShape.SQUARE ||
+                    config.bgShapeBlurDp > 0.5f
+                if (needsShapeMask) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val crPx = cornerDp.toPx()
+                        val blurPx = config.bgShapeBlurDp * scaleFactor * 2.4f
+                        val maskBitmap = com.jsuyog.zflipcoverwidget.widget.ImageShapeHelper.createFeatheredMaskBitmap(
+                            width = size.width.toInt().coerceAtLeast(1),
+                            height = size.height.toInt().coerceAtLeast(1),
+                            shape = config.bgCropShape,
+                            rect = android.graphics.RectF(0f, 0f, size.width, size.height),
+                            cornerRadiusPx = crPx,
+                            blurPx = blurPx
+                        )
+                        val maskPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+                        }
+                        drawContext.canvas.nativeCanvas.drawBitmap(maskBitmap, 0f, 0f, maskPaint)
+                        maskBitmap.recycle()
+                    }
+                }
             }
         }
 
@@ -770,7 +793,7 @@ private fun LiveStyledBackgroundImage(
             )
         }
 
-        // Border with true BlurMaskFilter (matches WidgetRenderer.kt pixel-for-pixel, never darkens photo interior!)
+        // Border following the exact crop shape contour with outer BlurMaskFilter
         if (config.bgBorderWidthDp > 0.5f) {
             Canvas(
                 modifier = Modifier
@@ -796,7 +819,12 @@ private fun LiveStyledBackgroundImage(
                     }
                 }
                 val rect = android.graphics.RectF(inset, inset, size.width - inset, size.height - inset)
-                drawContext.canvas.nativeCanvas.drawRoundRect(rect, crPx, crPx, paint)
+                val shapePath = com.jsuyog.zflipcoverwidget.widget.ImageShapeHelper.buildShapePath(
+                    config.bgCropShape,
+                    rect,
+                    crPx
+                )
+                drawContext.canvas.nativeCanvas.drawPath(shapePath, paint)
             }
         }
     }

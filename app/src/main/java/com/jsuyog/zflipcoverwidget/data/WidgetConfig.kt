@@ -60,6 +60,16 @@ enum class FrameEffect(val displayName: String) {
     LAYERED_PHOTO("Layered")
 }
 
+enum class ImageCropShape(val displayName: String) {
+    SQUARE("Square"),
+    CIRCLE("Circle"),
+    HEART("Heart"),
+    OVAL("Oval"),
+    DIAMOND("Diamond"),
+    HEXAGON("Hexagon"),
+    STAR("Star")
+}
+
 enum class ButtonCorner(val displayName: String) {
     BOTTOM_LEFT("Bottom Left"),
     BOTTOM_RIGHT("Bottom Right")
@@ -165,6 +175,8 @@ data class WidgetConfig(
     val bgFadeBottom: Boolean = true,
     val bgVignetteStrength: Float = 0f,
     val bgGrayscale: Boolean = false,
+    val bgCropShape: ImageCropShape = ImageCropShape.SQUARE,
+    val bgShapeBlurDp: Float = 0f,
 
     // Floating shortcuts (independently movable anywhere on widget!)
     val button1Enabled: Boolean = true,
