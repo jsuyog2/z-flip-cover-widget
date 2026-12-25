@@ -185,7 +185,7 @@ fun OnboardingFlow(
             confirmButton = {
                 TextButton(onClick = {
                     showConsentFor = null
-                    val intent = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.buildEnableIntent(context)
+                    val intent = com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.buildSettingsIntent(context)
                     runCatching { context.startActivity(intent) }
                 }) {
                     Text("Agree & Open Settings", color = AccentVioletLight, fontWeight = FontWeight.Bold)

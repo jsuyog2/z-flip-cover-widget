@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -686,14 +687,29 @@ private fun LiveStyledBackgroundImage(
                     }
                 }
 
-                // Real-time Edge Feather / Merge (DstIn linear gradients for Left / Right / Top / Bottom!)
+                // Real-time Edge Feather / Merge (smooth 4-stop eased DstIn alpha mask for Left / Right / Top / Bottom)
                 if (fade > 0.01f) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val bm = androidx.compose.ui.graphics.BlendMode.DstIn
+                        val softIn = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.14f),
+                            Color.Black.copy(alpha = 0.56f),
+                            Color.Black
+                        )
+                        val softOut = listOf(
+                            Color.Black,
+                            Color.Black.copy(alpha = 0.56f),
+                            Color.Black.copy(alpha = 0.14f),
+                            Color.Transparent
+                        )
                         if (config.bgFadeLeft) {
                             drawRect(
                                 brush = Brush.horizontalGradient(
-                                    colors = listOf(Color.Transparent, Color.Black),
+                                    0f to softIn[0],
+                                    0.25f to softIn[1],
+                                    0.62f to softIn[2],
+                                    1f to softIn[3],
                                     startX = 0f,
                                     endX = size.width * fade
                                 ),
@@ -703,7 +719,10 @@ private fun LiveStyledBackgroundImage(
                         if (config.bgFadeRight) {
                             drawRect(
                                 brush = Brush.horizontalGradient(
-                                    colors = listOf(Color.Black, Color.Transparent),
+                                    0f to softOut[0],
+                                    0.38f to softOut[1],
+                                    0.75f to softOut[2],
+                                    1f to softOut[3],
                                     startX = size.width * (1f - fade),
                                     endX = size.width
                                 ),
@@ -713,7 +732,10 @@ private fun LiveStyledBackgroundImage(
                         if (config.bgFadeTop) {
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, Color.Black),
+                                    0f to softIn[0],
+                                    0.25f to softIn[1],
+                                    0.62f to softIn[2],
+                                    1f to softIn[3],
                                     startY = 0f,
                                     endY = size.height * fade
                                 ),
@@ -723,7 +745,10 @@ private fun LiveStyledBackgroundImage(
                         if (config.bgFadeBottom) {
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Black, Color.Transparent),
+                                    0f to softOut[0],
+                                    0.38f to softOut[1],
+                                    0.75f to softOut[2],
+                                    1f to softOut[3],
                                     startY = size.height * (1f - fade),
                                     endY = size.height
                                 ),
@@ -745,26 +770,33 @@ private fun LiveStyledBackgroundImage(
             )
         }
 
-        // Border with WORKING live blur effect!
+        // Border with true BlurMaskFilter (matches WidgetRenderer.kt pixel-for-pixel, never darkens photo interior!)
         if (config.bgBorderWidthDp > 0.5f) {
-            val blurPasses = if (config.bgBorderBlur > 0.5f) 4 else 1
-            for (pass in 0 until blurPasses) {
-                val extraDp = if (config.bgBorderBlur > 0.5f) {
-                    (pass * config.bgBorderBlur * 0.45f * scaleFactor).dp
-                } else 0.dp
-                val passAlpha = if (config.bgBorderBlur > 0.5f) {
-                    borderAlpha * (0.55f / (pass + 1))
-                } else borderAlpha
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
-                        .border(
-                            width = borderWidthDp + extraDp,
-                            color = Color(config.bgBorderColor).copy(alpha = passAlpha),
-                            shape = RoundedCornerShape(cornerDp)
-                        )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = padStart, end = padStart, top = padTop, bottom = padBottom)
+            ) {
+                val strokePx = config.bgBorderWidthDp * scaleFactor * 1.8f
+                val inset = strokePx / 2f
+                val crPx = cornerDp.toPx()
+                val argb = android.graphics.Color.argb(
+                    (borderAlpha * 255).toInt(),
+                    android.graphics.Color.red(config.bgBorderColor.toInt()),
+                    android.graphics.Color.green(config.bgBorderColor.toInt()),
+                    android.graphics.Color.blue(config.bgBorderColor.toInt())
                 )
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = strokePx
+                    color = argb
+                    if (config.bgBorderBlur > 0.5f) {
+                        val blurPx = (config.bgBorderBlur * scaleFactor * 2.2f).coerceIn(1f, 48f)
+                        maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.OUTER)
+                    }
+                }
+                val rect = android.graphics.RectF(inset, inset, size.width - inset, size.height - inset)
+                drawContext.canvas.nativeCanvas.drawRoundRect(rect, crPx, crPx, paint)
             }
         }
     }

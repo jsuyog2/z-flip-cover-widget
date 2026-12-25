@@ -343,44 +343,59 @@ object WidgetRenderer {
             canvas.drawRect(photoRect, vigPaint)
         }
 
-        // True Edge Feather / Merge (DST_IN linear gradient masks for Left, Right, Top, Bottom!)
+        // True Edge Feather / Merge (smooth 4-stop eased DST_IN masks for Left, Right, Top, Bottom!)
         val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
         if (fade > 0.01f) {
             val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
             }
+            val softInColors = intArrayOf(
+                Color.TRANSPARENT,
+                Color.argb(36, 0, 0, 0),
+                Color.argb(143, 0, 0, 0),
+                Color.BLACK
+            )
+            val softInPos = floatArrayOf(0f, 0.25f, 0.62f, 1f)
+            val softOutColors = intArrayOf(
+                Color.BLACK,
+                Color.argb(143, 0, 0, 0),
+                Color.argb(36, 0, 0, 0),
+                Color.TRANSPARENT
+            )
+            val softOutPos = floatArrayOf(0f, 0.38f, 0.75f, 1f)
+
             if (config.bgFadeLeft) {
                 maskPaint.shader = LinearGradient(
                     photoRect.left, 0f, photoRect.left + dstW * fade, 0f,
-                    Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+                    softInColors, softInPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeRight) {
                 maskPaint.shader = LinearGradient(
                     photoRect.right - dstW * fade, 0f, photoRect.right, 0f,
-                    Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP
+                    softOutColors, softOutPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeTop) {
                 maskPaint.shader = LinearGradient(
                     0f, photoRect.top, 0f, photoRect.top + dstH * fade,
-                    Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP
+                    softInColors, softInPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeBottom) {
                 maskPaint.shader = LinearGradient(
                     0f, photoRect.bottom - dstH * fade, 0f, photoRect.bottom,
-                    Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP
+                    softOutColors, softOutPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
         }
         canvas.restoreToCount(layerSave)
 
-        // Border with WORKING Blur!
+        // Border with outer BlurMaskFilter (never paints a dark band inside the photo!)
         if (config.bgBorderWidthDp > 0.5f) {
             val strokePx = config.bgBorderWidthDp * scale * 1.8f
             val baseColor = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
@@ -391,24 +406,16 @@ object WidgetRenderer {
                 photoRect.right - inset,
                 photoRect.bottom - inset
             )
-            if (config.bgBorderBlur > 0.5f) {
-                val blurPx = (config.bgBorderBlur * scale * 2.6f).coerceIn(1f, 60f)
-                // Soft outer blurred glow + smooth blurred stroke
-                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = strokePx * 1.4f
-                    color = baseColor
-                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokePx
+                color = baseColor
+                if (config.bgBorderBlur > 0.5f) {
+                    val blurPx = (config.bgBorderBlur * scale * 2.2f).coerceIn(1f, 48f)
+                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
                 }
-                canvas.drawRoundRect(borderRect, cornerPx, cornerPx, glowPaint)
-            } else {
-                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = strokePx
-                    color = baseColor
-                }
-                canvas.drawRoundRect(borderRect, cornerPx, cornerPx, borderPaint)
             }
+            canvas.drawRoundRect(borderRect, cornerPx, cornerPx, borderPaint)
         }
     }
 

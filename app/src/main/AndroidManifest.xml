@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Refresh cover widget after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Optional: temporarily lower screen timeout for fingerprint-safe double-tap lock (UPI-safe) -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Flashlight toggle uses CameraManager.setTorchMode (no CAMERA permission required on API 23+) -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
@@ -92,7 +96,17 @@
             </intent-filter>
         </receiver>
 
-        <!-- Optional Device Admin strictly for double-tap screen lock (UPI/banking safe!) -->
+        <!-- Fingerprint-safe natural-timeout lock activity (preserves biometrics & UPI apps) -->
+        <activity
+            android:name=".service.FingerprintSafeLockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <!-- Optional Device Admin strictly for legacy lock fallback (kept inactive by default) -->
         <receiver
             android:name=".service.CoverDeviceAdminReceiver"
             android:exported="true"

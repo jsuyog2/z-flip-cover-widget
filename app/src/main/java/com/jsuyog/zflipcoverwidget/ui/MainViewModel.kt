@@ -94,7 +94,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             modelName = model,
             isGalaxyZFlip = isFlip,
             hasCoverDisplay = hasSecondary,
-            accessibilityEnabled = com.jsuyog.zflipcoverwidget.service.CoverDeviceAdminReceiver.isAdminActive(app),
+            accessibilityEnabled = com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.canWriteSettings(app),
             overlayPermissionGranted = true
         )
     }

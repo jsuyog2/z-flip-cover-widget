@@ -109,12 +109,14 @@ fun SettingsScreen(
                 ) {}
                 Spacer(Modifier.height(8.dp))
                 PermissionLinkRow(
-                    title = "Lock Screen Admin (Optional)",
-                    status = if (deviceStatus.accessibilityEnabled) "Active" else "Enable ▸",
+                    title = "Fingerprint-Safe Lock (Modify Settings)",
+                    status = if (deviceStatus.accessibilityEnabled) "Active ✓" else "Enable ▸",
                     isGood = deviceStatus.accessibilityEnabled
                 ) {
                     runCatching {
-                        context.startActivity(CoverDeviceAdminReceiver.buildEnableIntent(context))
+                        context.startActivity(
+                            com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.buildSettingsIntent(context)
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))

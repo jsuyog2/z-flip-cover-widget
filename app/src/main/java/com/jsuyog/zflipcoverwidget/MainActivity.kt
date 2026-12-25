@@ -91,6 +91,7 @@ object Routes {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.restoreTimeoutIfNeeded(this)
         enableEdgeToEdge()
         setContent {
             ZFlipCoverWidgetTheme {
