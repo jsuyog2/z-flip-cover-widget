@@ -78,6 +78,13 @@ enum class ShortcutIconType(val displayName: String) {
     CUSTOM_IMAGE("Custom")
 }
 
+enum class ShortcutTriggerMode(val displayName: String) {
+    DRAG_INWARD("Drag Inward"),
+    HOLD_TO_OPEN("Hold"),
+    DOUBLE_TAP("Double Tap"),
+    TRIPLE_TAP("Triple Tap")
+}
+
 enum class GestureAction(val displayName: String) {
     LOCK_SCREEN("Lock Screen"),
     OPEN_APP("Open App"),
@@ -170,6 +177,7 @@ data class WidgetConfig(
     val button2Opacity: Float = 0.92f,
 
     val dragThresholdDp: Float = 52f,
+    val shortcutTriggerMode: ShortcutTriggerMode = ShortcutTriggerMode.DRAG_INWARD,
     val shortcutHoldToOpen: Boolean = false,
     val shortcutHoldSeconds: Float = 3f,
 

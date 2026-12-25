@@ -119,21 +119,17 @@ fun HomeDashboardScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Compact Live Preview so entire dashboard fits comfortably with minimal scrolling
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                liveBackgroundEdit = true,
-                modifier = Modifier
-                    .height(225.dp)
-                    .clickable { onOpenPreview() }
-            )
-        }
+        // Full-width Live Preview
+        CoverScreenPreview(
+            config = config,
+            battery = battery,
+            interactive = false,
+            liveBackgroundEdit = true,
+            aspectRatio = 1.32f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenPreview() }
+        )
 
         Spacer(Modifier.height(5.dp))
         Row(

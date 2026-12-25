@@ -392,6 +392,8 @@ class CoverAccessibilityService : AccessibilityService() {
         var downY = 0f
         var triggeredHaptic = false
         var launchedByHold = false
+        var scTapCount = 0
+        var scLastTapMs = 0L
         val holdRunnable = Runnable {
             if (!launchedByHold) {
                 launchedByHold = true
@@ -410,14 +412,15 @@ class CoverAccessibilityService : AccessibilityService() {
         }
 
         button.setOnTouchListener { v, event ->
+            val mode = currentConfig.shortcutTriggerMode
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
                     downY = event.rawY
                     triggeredHaptic = false
                     launchedByHold = false
-                    if (currentConfig.shortcutHoldToOpen) {
-                        val holdMs = (currentConfig.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong()
+                    if (mode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN) {
+                        val holdMs = (currentConfig.shortcutHoldSeconds.coerceIn(1f, 10f) * 1000f).toLong()
                         mainHandler.postDelayed(holdRunnable, holdMs)
                     }
                     true
@@ -429,19 +432,21 @@ class CoverAccessibilityService : AccessibilityService() {
                     if (dist > dp(ctx, 12)) {
                         mainHandler.removeCallbacks(holdRunnable)
                     }
-                    v.translationX = dx
-                    v.translationY = dy
-                    val reached = dist >= thresholdPx
-                    if (reached && !triggeredHaptic) {
-                        triggeredHaptic = true
-                        v.animate().scaleX(1.25f).scaleY(1.25f).setDuration(90).start()
-                        val vib = ctx.getSystemService(Vibrator::class.java)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            vib?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                    if (mode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD) {
+                        v.translationX = dx
+                        v.translationY = dy
+                        val reached = dist >= thresholdPx
+                        if (reached && !triggeredHaptic) {
+                            triggeredHaptic = true
+                            v.animate().scaleX(1.25f).scaleY(1.25f).setDuration(90).start()
+                            val vib = ctx.getSystemService(Vibrator::class.java)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                vib?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                            }
+                        } else if (!reached && triggeredHaptic) {
+                            triggeredHaptic = false
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
                         }
-                    } else if (!reached && triggeredHaptic) {
-                        triggeredHaptic = false
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
                     }
                     true
                 }
@@ -452,17 +457,28 @@ class CoverAccessibilityService : AccessibilityService() {
                         val dy = event.rawY - downY
                         val dist = hypot(dx, dy)
                         if (dist < dp(ctx, 10)) {
-                            v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(80).withEndAction {
-                                v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                            }.start()
-                        } else if (dist >= thresholdPx) {
-                            if (packageName.isNotBlank()) {
-                                CoverActionExecutor.launchApp(ctx, packageName, displayId)
-                            } else if (iconType == ShortcutIconType.CAMERA) {
-                                CoverActionExecutor.openCamera(ctx, displayId)
-                            } else if (iconType == ShortcutIconType.FLASHLIGHT) {
-                                CoverActionExecutor.toggleFlashlight(ctx)
+                            val now = System.currentTimeMillis()
+                            scTapCount = if (now - scLastTapMs <= 460L) scTapCount + 1 else 1
+                            scLastTapMs = now
+                            val needed = when (mode) {
+                                com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DOUBLE_TAP -> 2
+                                com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.TRIPLE_TAP -> 3
+                                else -> 0
                             }
+                            if (needed > 0 && scTapCount >= needed) {
+                                scTapCount = 0
+                                if (packageName.isNotBlank()) CoverActionExecutor.launchApp(ctx, packageName, displayId)
+                                else if (iconType == ShortcutIconType.FLASHLIGHT) CoverActionExecutor.toggleFlashlight(ctx)
+                                else CoverActionExecutor.openCamera(ctx, displayId)
+                            } else {
+                                v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(80).withEndAction {
+                                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                                }.start()
+                            }
+                        } else if (mode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD && dist >= thresholdPx) {
+                            if (packageName.isNotBlank()) CoverActionExecutor.launchApp(ctx, packageName, displayId)
+                            else if (iconType == ShortcutIconType.CAMERA) CoverActionExecutor.openCamera(ctx, displayId)
+                            else if (iconType == ShortcutIconType.FLASHLIGHT) CoverActionExecutor.toggleFlashlight(ctx)
                         }
                     }
                     v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(180).start()

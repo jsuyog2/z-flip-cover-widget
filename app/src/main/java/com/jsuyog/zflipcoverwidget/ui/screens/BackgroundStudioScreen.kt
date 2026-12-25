@@ -84,21 +84,17 @@ fun BackgroundStudioScreen(
             onBack = onBack
         )
 
-        // PINNED live preview (liveBackgroundEdit = true renders raw photo with real-time transforms!)
-        Box(
+        // Full-width live preview
+        CoverScreenPreview(
+            config = config,
+            battery = battery,
+            interactive = false,
+            liveBackgroundEdit = true,
+            aspectRatio = 1.25f,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                liveBackgroundEdit = true,
-                modifier = Modifier.height(215.dp)
-            )
-        }
+                .padding(horizontal = 16.dp)
+        )
 
         Spacer(Modifier.height(10.dp))
 

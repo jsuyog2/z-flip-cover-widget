@@ -232,12 +232,11 @@ object WidgetRenderer {
         h: Float,
         scale: Float
     ) {
-        val outerColor = when (config.bgFrameEffect) {
-            FrameEffect.POLAROID -> Color.parseColor("#F5F5F4")
-            FrameEffect.FILM_STRIP -> Color.parseColor("#111318")
-            else -> Color.parseColor("#0D0F18")
+        when (config.bgFrameEffect) {
+            FrameEffect.POLAROID -> canvas.drawColor(Color.parseColor("#F5F5F4"))
+            FrameEffect.FILM_STRIP -> canvas.drawColor(Color.parseColor("#111318"))
+            else -> canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
         }
-        canvas.drawColor(outerColor)
 
         val pad = when (config.bgFrameEffect) {
             FrameEffect.POLAROID -> 26f * scale

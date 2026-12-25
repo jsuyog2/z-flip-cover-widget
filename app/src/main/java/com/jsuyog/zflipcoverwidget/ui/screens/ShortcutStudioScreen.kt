@@ -176,41 +176,87 @@ fun ShortcutStudioScreen(
                     }
 
                     else -> {
-                        Text("Trigger Mode", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
-                        SettingToggleRow(
-                            title = "Hold to Open Floating App",
-                            subtitle = "Shows circular loading ring while holding on Cover Overlay & Preview",
-                            checked = config.shortcutHoldToOpen,
-                            onCheckedChange = { on -> onUpdate { it.copy(shortcutHoldToOpen = on) } }
-                        )
-                        if (config.shortcutHoldToOpen) {
-                            Spacer(Modifier.height(4.dp))
-                            LabeledSlider(
-                                label = "Hold Duration",
-                                valueText = "${config.shortcutHoldSeconds.roundToInt()}s",
-                                value = config.shortcutHoldSeconds.coerceIn(3f, 10f),
-                                valueRange = 3f..10f
-                            ) { v ->
-                                onUpdate { it.copy(shortcutHoldSeconds = v.roundToInt().toFloat()) }
+                        Text("Floating Button Trigger", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.entries.forEach { mode ->
+                                val active = config.shortcutTriggerMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) AccentViolet else SurfaceElevated)
+                                        .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onUpdate {
+                                                it.copy(
+                                                    shortcutTriggerMode = mode,
+                                                    shortcutHoldToOpen = mode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN
+                                                )
+                                            }
+                                        }
+                                        .padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        mode.displayName,
+                                        color = if (active) Color.White else TextPrimary,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        LabeledSlider(
-                            label = "Drag Threshold",
-                            valueText = "${config.dragThresholdDp.roundToInt()}dp",
-                            value = config.dragThresholdDp,
-                            valueRange = 28f..96f
-                        ) { v ->
-                            onUpdate { it.copy(dragThresholdDp = v) }
+                        Spacer(Modifier.height(10.dp))
+                        when (config.shortcutTriggerMode) {
+                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN -> {
+                                LabeledSlider(
+                                    label = "Hold Duration",
+                                    valueText = "${config.shortcutHoldSeconds.roundToInt()}s",
+                                    value = config.shortcutHoldSeconds.coerceIn(1f, 10f),
+                                    valueRange = 1f..10f
+                                ) { v ->
+                                    onUpdate { it.copy(shortcutHoldSeconds = v.roundToInt().toFloat()) }
+                                }
+                                Text(
+                                    "Shows a circular loading ring around the button while holding on Cover Overlay & Preview.",
+                                    color = TextSecondary,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD -> {
+                                LabeledSlider(
+                                    label = "Drag Threshold",
+                                    valueText = "${config.dragThresholdDp.roundToInt()}dp",
+                                    value = config.dragThresholdDp,
+                                    valueRange = 28f..96f
+                                ) { v ->
+                                    onUpdate { it.copy(dragThresholdDp = v) }
+                                }
+                                Text(
+                                    "Drag inward past threshold to launch. Springs back if released early.",
+                                    color = TextSecondary,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DOUBLE_TAP -> {
+                                Text(
+                                    "Double-tap the floating button to launch its assigned app (works on both Home Screen Widget & Cover Overlay).",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.TRIPLE_TAP -> {
+                                Text(
+                                    "Triple-tap the floating button to launch its assigned app (works on both Home Screen Widget & Cover Overlay).",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Note: Android home screen launchers reserve drag & long-press for resizing widgets, so tap-to-open works on home screen widgets while live drag & the 3–10s hold ring run on the Cover Screen Overlay and in-app Cover Preview.",
-                            color = TextSecondary,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
-                        )
                     }
                 }
             }

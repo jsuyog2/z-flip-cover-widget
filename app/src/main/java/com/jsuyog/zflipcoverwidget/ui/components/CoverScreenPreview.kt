@@ -106,6 +106,7 @@ fun CoverScreenPreview(
     showDeviceFrame: Boolean = true,
     allowElementDrag: Boolean = false,
     liveBackgroundEdit: Boolean = true,
+    aspectRatio: Float = 1.04f,
     animationTrigger: Int = 0,
     onElementDrag: ((target: String, offsetX: Float, offsetY: Float) -> Unit)? = null,
     onTimeDateTap: (() -> Unit)? = null,
@@ -194,7 +195,7 @@ fun CoverScreenPreview(
 
     Box(
         modifier = modifier
-            .aspectRatio(1.04f)
+            .aspectRatio(aspectRatio)
             .clip(outerShape)
             .background(if (showDeviceFrame) Color(0xFF0A0C12) else Color.Transparent)
             .then(
@@ -376,10 +377,14 @@ fun CoverScreenPreview(
                 ) {
                     when (config.theme) {
                         CoverTheme.BOLD_STACK -> {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(hourStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * config.timeLineHeight))
-                                Text(minStr, style = timeStyle.copy(lineHeight = timeStyle.fontSize * config.timeLineHeight))
-                            }
+                            Text(
+                                text = "$hourStr\n$minStr",
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                style = timeStyle.copy(
+                                    lineHeight = timeStyle.fontSize * config.timeLineHeight,
+                                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                                )
+                            )
                         }
                         CoverTheme.RETRO_FLIP -> {
                             Row(horizontalArrangement = Arrangement.spacedBy((6f * scaleFactor).dp)) {
@@ -497,8 +502,8 @@ fun CoverScreenPreview(
                     marginDp = scMarginDp,
                     opacity = config.button1Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
-                    holdToOpen = config.shortcutHoldToOpen,
-                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong(),
+                    triggerMode = config.shortcutTriggerMode,
+                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(1f, 10f) * 1000f).toLong(),
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(1) },
                     onHint = { onShortcutHint?.invoke(1) }
@@ -512,8 +517,8 @@ fun CoverScreenPreview(
                     marginDp = scMarginDp,
                     opacity = config.button2Opacity,
                     dragThresholdPx = config.dragThresholdDp * LocalDensity.current.density * scaleFactor * 1.25f,
-                    holdToOpen = config.shortcutHoldToOpen,
-                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(3f, 10f) * 1000f).toLong(),
+                    triggerMode = config.shortcutTriggerMode,
+                    holdDurationMs = (config.shortcutHoldSeconds.coerceIn(1f, 10f) * 1000f).toLong(),
                     interactive = interactive && !allowElementDrag,
                     onLaunch = { onShortcutLaunch?.invoke(2) },
                     onHint = { onShortcutHint?.invoke(2) }
@@ -544,7 +549,7 @@ private fun LiveStyledBackgroundImage(
     val outerBg = when (config.bgFrameEffect) {
         FrameEffect.POLAROID -> Color(0xFFF5F5F4)
         FrameEffect.FILM_STRIP -> Color(0xFF111318)
-        else -> Color(0xFF0D0F18)
+        else -> Color.Transparent
     }
 
     val padStart = when (config.bgFrameEffect) {
@@ -839,7 +844,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     marginDp: Float,
     opacity: Float,
     dragThresholdPx: Float,
-    holdToOpen: Boolean,
+    triggerMode: com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode,
     holdDurationMs: Long,
     interactive: Boolean,
     onLaunch: () -> Unit,
@@ -852,6 +857,8 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var reachedThreshold by remember { mutableStateOf(false) }
+    var tapCount by remember { mutableStateOf(0) }
+    var lastTapMs by remember { mutableLongStateOf(0L) }
 
     val nudgeScale = remember { Animatable(1f) }
     val holdProgress = remember { Animatable(0f) }
@@ -866,6 +873,9 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
         ButtonCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
     }
 
+    val isHold = triggerMode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.HOLD_TO_OPEN
+    val isDrag = triggerMode == com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DRAG_INWARD
+
     Box(
         modifier = Modifier
             .align(alignment)
@@ -875,13 +885,9 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
             .size((sizeDp + 8f).dp),
         contentAlignment = Alignment.Center
     ) {
-        // Circular Hold Loading Progress Ring around the floating button!
         if (holdProgress.value > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    color = Color(0x44FFFFFF),
-                    style = Stroke(width = 6f)
-                )
+                drawCircle(color = Color(0x44FFFFFF), style = Stroke(width = 6f))
                 drawArc(
                     color = Color(0xFFA78BFA),
                     startAngle = -90f,
@@ -906,16 +912,13 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
                 .then(
                     if (interactive) {
                         Modifier
-                            .pointerInput(dragThresholdPx, holdToOpen, holdDurationMs) {
+                            .pointerInput(dragThresholdPx, triggerMode, holdDurationMs) {
                                 detectTapGestures(
                                     onPress = {
-                                        if (holdToOpen) {
+                                        if (isHold) {
                                             val job = scope.launch {
                                                 holdProgress.snapTo(0f)
-                                                holdProgress.animateTo(
-                                                    targetValue = 1f,
-                                                    animationSpec = tween(holdDurationMs.toInt())
-                                                )
+                                                holdProgress.animateTo(1f, tween(holdDurationMs.toInt()))
                                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                 val vib = context.getSystemService(Vibrator::class.java)
                                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -934,46 +937,64 @@ private fun androidx.compose.foundation.layout.BoxScope.DraggableFloatingShortcu
                                         }
                                     },
                                     onTap = {
-                                        onHint()
-                                        scope.launch {
-                                            nudgeScale.animateTo(1.18f, tween(90))
-                                            nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
+                                        val now = System.currentTimeMillis()
+                                        val cnt = if (now - lastTapMs <= 460L) tapCount + 1 else 1
+                                        tapCount = cnt
+                                        lastTapMs = now
+
+                                        val needed = when (triggerMode) {
+                                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DOUBLE_TAP -> 2
+                                            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.TRIPLE_TAP -> 3
+                                            else -> 0
+                                        }
+                                        if (needed > 0 && cnt >= needed) {
+                                            tapCount = 0
+                                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                            onLaunch()
+                                        } else {
+                                            onHint()
+                                            scope.launch {
+                                                nudgeScale.animateTo(1.18f, tween(90))
+                                                nudgeScale.animateTo(1f, spring(dampingRatio = 0.45f))
+                                            }
                                         }
                                     }
                                 )
                             }
-                            .pointerInput(dragThresholdPx) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        scope.launch { holdProgress.snapTo(0f) }
-                                    },
-                                    onDragEnd = {
-                                        if (reachedThreshold) onLaunch()
-                                        reachedThreshold = false
-                                        dragX = 0f
-                                        dragY = 0f
-                                    },
-                                    onDragCancel = {
-                                        reachedThreshold = false
-                                        dragX = 0f
-                                        dragY = 0f
-                                    }
-                                ) { change, amount ->
-                                    change.consume()
-                                    dragX += amount.x
-                                    dragY += amount.y
-                                    val dist = hypot(dragX, dragY)
-                                    val nowReached = dist >= dragThresholdPx
-                                    if (nowReached && !reachedThreshold) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                        val vib = context.getSystemService(Vibrator::class.java)
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                            vib?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
+                            .then(
+                                if (isDrag) {
+                                    Modifier.pointerInput(dragThresholdPx) {
+                                        detectDragGestures(
+                                            onDragStart = { scope.launch { holdProgress.snapTo(0f) } },
+                                            onDragEnd = {
+                                                if (reachedThreshold) onLaunch()
+                                                reachedThreshold = false
+                                                dragX = 0f
+                                                dragY = 0f
+                                            },
+                                            onDragCancel = {
+                                                reachedThreshold = false
+                                                dragX = 0f
+                                                dragY = 0f
+                                            }
+                                        ) { change, amount ->
+                                            change.consume()
+                                            dragX += amount.x
+                                            dragY += amount.y
+                                            val dist = hypot(dragX, dragY)
+                                            val nowReached = dist >= dragThresholdPx
+                                            if (nowReached && !reachedThreshold) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                val vib = context.getSystemService(Vibrator::class.java)
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                    vib?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
+                                                }
+                                            }
+                                            reachedThreshold = nowReached
                                         }
                                     }
-                                    reachedThreshold = nowReached
-                                }
-                            }
+                                } else Modifier
+                            )
                     } else Modifier
                 ),
             contentAlignment = Alignment.Center

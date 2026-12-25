@@ -86,6 +86,25 @@ class CoverWidgetProvider : AppWidgetProvider() {
 
     private fun launchShortcut(context: Context, slot: Int) {
         val config = readConfig(context)
+        val requiredTaps = when (config.shortcutTriggerMode) {
+            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.DOUBLE_TAP -> 2
+            com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode.TRIPLE_TAP -> 3
+            else -> 1
+        }
+        if (requiredTaps > 1) {
+            val prefs = context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE)
+            val keyMs = "sc_${slot}_last_ms"
+            val keyCnt = "sc_${slot}_cnt"
+            val now = System.currentTimeMillis()
+            val lastMs = prefs.getLong(keyMs, 0L)
+            val count = if (now - lastMs <= MULTI_TAP_WINDOW_MS) prefs.getInt(keyCnt, 0) + 1 else 1
+            if (count >= requiredTaps) {
+                prefs.edit().putInt(keyCnt, 0).putLong(keyMs, 0L).apply()
+            } else {
+                prefs.edit().putInt(keyCnt, count).putLong(keyMs, now).apply()
+                return
+            }
+        }
         val pkg = if (slot == 1) config.button1Package else config.button2Package
         val icon = if (slot == 1) config.button1Icon else config.button2Icon
         if (pkg.isNotBlank()) {

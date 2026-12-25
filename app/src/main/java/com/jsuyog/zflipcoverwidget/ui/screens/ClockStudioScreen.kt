@@ -64,7 +64,8 @@ fun ClockStudioScreen(
     onApply: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
-    val tabs = listOf("Time", "Date", "Batt", "Pos", "Space", "Anim")
+    // Consolidated 4 tabs: Position & Space controls live directly inside Time / Date / Batt tabs!
+    val tabs = listOf("Time", "Date", "Batt", "Anim")
     var selectedTab by remember { mutableIntStateOf(0) }
     var animReplay by remember { mutableIntStateOf(0) }
 
@@ -85,36 +86,32 @@ fun ClockStudioScreen(
             onBack = onBack
         )
 
-        // PINNED preview
-        Box(
+        // FULL-WIDTH pinned preview
+        CoverScreenPreview(
+            config = config,
+            battery = battery,
+            interactive = false,
+            allowElementDrag = true,
+            liveBackgroundEdit = true,
+            aspectRatio = 1.28f,
+            animationTrigger = animReplay,
+            onElementDrag = { target, x, y ->
+                onUpdate { c ->
+                    when (target) {
+                        "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
+                        "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
+                        else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                allowElementDrag = true,
-                liveBackgroundEdit = true,
-                animationTrigger = animReplay,
-                onElementDrag = { target, x, y ->
-                    onUpdate { c ->
-                        when (target) {
-                            "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
-                            "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
-                            else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
-                        }
-                    }
-                },
-                modifier = Modifier.height(210.dp)
-            )
-        }
+                .padding(horizontal = 16.dp)
+        )
 
         Spacer(Modifier.height(10.dp))
 
-        // Compact 6 Tabs
+        // Clean 4 Tabs: Time | Date | Batt | Anim
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -123,7 +120,7 @@ fun ClockStudioScreen(
                 .background(SurfaceCard)
                 .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
                 .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             tabs.forEachIndexed { idx, title ->
                 val active = idx == selectedTab
@@ -139,7 +136,7 @@ fun ClockStudioScreen(
                     Text(
                         title,
                         color = if (active) Color.White else TextSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -157,7 +154,7 @@ fun ClockStudioScreen(
             GlassCard(paddingDp = 12) {
                 when (selectedTab) {
                     0 -> {
-                        // Time Tab with Font Dropdown
+                        // TIME tab: Font, Size, Opacity, Pos X/Y, Line Height, Letter Gap, Padding, Color
                         FontDropdownPicker(
                             selected = config.timeFont,
                             customFontName = config.customFontName,
@@ -183,6 +180,25 @@ fun ClockStudioScreen(
                                 onUpdate { it.copy(timeOpacity = v) }
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Pos X", "${(config.timeOffsetX * 100).roundToInt()}%", config.timeOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeOffsetX = v) }
+                            }
+                            LabeledSlider("Pos Y", "${(config.timeOffsetY * 100).roundToInt()}%", config.timeOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeOffsetY = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Line Height", "${String.format("%.2f", config.timeLineHeight)}x", config.timeLineHeight, 0.70f..1.40f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeLineHeight = v) }
+                            }
+                            LabeledSlider("Letter Gap", "${String.format("%.2f", config.timeLetterSpacing)}", config.timeLetterSpacing, -0.06f..0.24f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(timeLetterSpacing = v) }
+                            }
+                        }
+                        LabeledSlider("Padding", "${config.elementPaddingDp.roundToInt()}dp", config.elementPaddingDp, 0f..20f) { v ->
+                            onUpdate { it.copy(elementPaddingDp = v) }
+                        }
                         Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.timeColor) { hex ->
                             onUpdate { it.copy(timeColor = hex) }
@@ -190,7 +206,7 @@ fun ClockStudioScreen(
                     }
 
                     1 -> {
-                        // Date Tab with Font Dropdown
+                        // DATE tab: Font, Size, Opacity, Pos X/Y, Letter Gap, Padding, Color
                         FontDropdownPicker(
                             selected = config.dateFont,
                             customFontName = config.customFontName,
@@ -198,13 +214,29 @@ fun ClockStudioScreen(
                             onSelect = { font -> onUpdate { it.copy(dateFont = font) } },
                             onImportCustom = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LabeledSlider("Size", "${config.dateSizeSp.roundToInt()}px", config.dateSizeSp, 10f..28f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(dateSizeSp = v) }
                             }
                             LabeledSlider("Opacity", "${(config.dateOpacity * 100).roundToInt()}%", config.dateOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(dateOpacity = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Pos X", "${(config.dateOffsetX * 100).roundToInt()}%", config.dateOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateOffsetX = v) }
+                            }
+                            LabeledSlider("Pos Y", "${(config.dateOffsetY * 100).roundToInt()}%", config.dateOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateOffsetY = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Letter Gap", "${String.format("%.2f", config.dateLetterSpacing)}", config.dateLetterSpacing, -0.04f..0.20f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(dateLetterSpacing = v) }
+                            }
+                            LabeledSlider("Padding", "${config.elementPaddingDp.roundToInt()}dp", config.elementPaddingDp, 0f..20f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(elementPaddingDp = v) }
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -214,7 +246,7 @@ fun ClockStudioScreen(
                     }
 
                     2 -> {
-                        // Battery Tab with Style chips + Font Dropdown
+                        // BATT tab: Style, Font, Size, Opacity, Pos X/Y, Batt Gap, Margin, Color
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -240,7 +272,6 @@ fun ClockStudioScreen(
                             onSelect = { font -> onUpdate { it.copy(batteryFont = font) } },
                             onImportCustom = { fontPickerLauncher.launch(arrayOf("font/ttf", "font/otf", "*/*")) }
                         )
-                        Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LabeledSlider("Size", "${config.batterySizeSp.roundToInt()}px", config.batterySizeSp, 9f..22f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(batterySizeSp = v) }
@@ -249,75 +280,30 @@ fun ClockStudioScreen(
                                 onUpdate { it.copy(batteryOpacity = v) }
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Pos X", "${(config.batteryOffsetX * 100).roundToInt()}%", config.batteryOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryOffsetX = v) }
+                            }
+                            LabeledSlider("Pos Y", "${(config.batteryOffsetY * 100).roundToInt()}%", config.batteryOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryOffsetY = v) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LabeledSlider("Batt Gap", "${config.batteryGapDp.roundToInt()}dp", config.batteryGapDp, 1f..16f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(batteryGapDp = v) }
+                            }
+                            LabeledSlider("Margin", "${config.contentMarginDp.roundToInt()}dp", config.contentMarginDp, 4f..28f, Modifier.weight(1f)) { v ->
+                                onUpdate { it.copy(contentMarginDp = v) }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.batteryColor) { hex ->
                             onUpdate { it.copy(batteryColor = hex) }
                         }
                     }
 
                     3 -> {
-                        // Position Tab
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Time X", "${(config.timeOffsetX * 100).roundToInt()}%", config.timeOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(timeOffsetX = v) }
-                            }
-                            LabeledSlider("Time Y", "${(config.timeOffsetY * 100).roundToInt()}%", config.timeOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(timeOffsetY = v) }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Date X", "${(config.dateOffsetX * 100).roundToInt()}%", config.dateOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(dateOffsetX = v) }
-                            }
-                            LabeledSlider("Date Y", "${(config.dateOffsetY * 100).roundToInt()}%", config.dateOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(dateOffsetY = v) }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Batt X", "${(config.batteryOffsetX * 100).roundToInt()}%", config.batteryOffsetX, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(batteryOffsetX = v) }
-                            }
-                            LabeledSlider("Batt Y", "${(config.batteryOffsetY * 100).roundToInt()}%", config.batteryOffsetY, -0.8f..0.8f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(batteryOffsetY = v) }
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        SecondaryActionButton(
-                            text = "Snap All to Center",
-                            onClick = { onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) } },
-                            modifier = Modifier.fillMaxWidth().height(40.dp)
-                        )
-                    }
-
-                    4 -> {
-                        // Space Tab: Padding, Margin, Line Height, Letter Gaps, Battery Gap
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Line Height", "${String.format("%.2f", config.timeLineHeight)}x", config.timeLineHeight, 0.70f..1.40f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(timeLineHeight = v) }
-                            }
-                            LabeledSlider("Time Gap", "${String.format("%.2f", config.timeLetterSpacing)}", config.timeLetterSpacing, -0.06f..0.24f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(timeLetterSpacing = v) }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Date Gap", "${String.format("%.2f", config.dateLetterSpacing)}", config.dateLetterSpacing, -0.04f..0.20f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(dateLetterSpacing = v) }
-                            }
-                            LabeledSlider("Batt Gap", "${config.batteryGapDp.roundToInt()}dp", config.batteryGapDp, 1f..16f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(batteryGapDp = v) }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LabeledSlider("Padding", "${config.elementPaddingDp.roundToInt()}dp", config.elementPaddingDp, 0f..20f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(elementPaddingDp = v) }
-                            }
-                            LabeledSlider("Margin", "${config.contentMarginDp.roundToInt()}dp", config.contentMarginDp, 4f..28f, Modifier.weight(1f)) { v ->
-                                onUpdate { it.copy(contentMarginDp = v) }
-                            }
-                        }
-                    }
-
-                    5 -> {
-                        // Animation Tab
+                        // ANIM tab
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -343,18 +329,24 @@ fun ClockStudioScreen(
                             onUpdate { it.copy(animationSpeed = v) }
                         }
                         Spacer(Modifier.height(6.dp))
-                        SecondaryActionButton(
-                            text = "Replay Animation",
-                            onClick = { animReplay += 1 },
-                            modifier = Modifier.fillMaxWidth().height(40.dp)
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryActionButton(
+                                text = "Replay",
+                                onClick = { animReplay += 1 },
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            )
+                            SecondaryActionButton(
+                                text = "Center All",
+                                onClick = { onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) } },
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            )
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
 
-        // Bottom actions: Reset / Save / Apply
         Row(
             modifier = Modifier
                 .fillMaxWidth()

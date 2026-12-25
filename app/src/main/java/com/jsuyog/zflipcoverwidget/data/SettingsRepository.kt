@@ -92,6 +92,7 @@ class SettingsRepository(private val context: Context) {
         val BTN2_OPACITY = floatPreferencesKey("btn2_opacity")
 
         val DRAG_THRESHOLD = floatPreferencesKey("drag_threshold")
+        val SHORTCUT_TRIGGER_MODE = stringPreferencesKey("shortcut_trigger_mode")
         val SHORTCUT_HOLD_TO_OPEN = booleanPreferencesKey("shortcut_hold_to_open")
         val SHORTCUT_HOLD_SECONDS = floatPreferencesKey("shortcut_hold_seconds")
 
@@ -180,6 +181,7 @@ class SettingsRepository(private val context: Context) {
             button2Opacity = p[Keys.BTN2_OPACITY] ?: 0.92f,
 
             dragThresholdDp = p[Keys.DRAG_THRESHOLD] ?: 52f,
+            shortcutTriggerMode = enumOrDefault(p[Keys.SHORTCUT_TRIGGER_MODE], ShortcutTriggerMode.DRAG_INWARD),
             shortcutHoldToOpen = p[Keys.SHORTCUT_HOLD_TO_OPEN] ?: false,
             shortcutHoldSeconds = p[Keys.SHORTCUT_HOLD_SECONDS] ?: 3f,
 
@@ -269,6 +271,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BTN2_OPACITY] = c.button2Opacity
 
             p[Keys.DRAG_THRESHOLD] = c.dragThresholdDp
+            p[Keys.SHORTCUT_TRIGGER_MODE] = c.shortcutTriggerMode.name
             p[Keys.SHORTCUT_HOLD_TO_OPEN] = c.shortcutHoldToOpen
             p[Keys.SHORTCUT_HOLD_SECONDS] = c.shortcutHoldSeconds
 
