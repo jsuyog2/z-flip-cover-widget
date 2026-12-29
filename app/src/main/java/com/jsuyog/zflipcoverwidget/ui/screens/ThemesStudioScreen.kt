@@ -70,9 +70,9 @@ fun ThemesStudioScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(if (selected) Color(0xFF231642) else SurfaceCard)
+                                .background(SurfaceCard)
                                 .border(
-                                    width = if (selected) 2.dp else 1.dp,
+                                    width = if (selected) 2.2.dp else 1.dp,
                                     color = if (selected) AccentVioletLight else BorderSubtle,
                                     shape = RoundedCornerShape(18.dp)
                                 )

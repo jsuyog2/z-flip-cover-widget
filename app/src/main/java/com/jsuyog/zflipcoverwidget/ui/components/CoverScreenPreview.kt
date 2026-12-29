@@ -149,33 +149,11 @@ fun CoverScreenPreview(
 
     var activeDragTarget by remember { mutableStateOf<String?>(null) }
 
-    // Opening animation state
-    val animProgress = remember { Animatable(1f) }
-    LaunchedEffect(config.openingAnimation, config.animationSpeed, animationTrigger) {
-        if (config.openingAnimation == OpeningAnimation.NONE) {
-            animProgress.snapTo(1f)
-        } else {
-            animProgress.snapTo(0f)
-            val duration = (650f / config.animationSpeed.coerceIn(0.4f, 2.5f)).roundToInt()
-            animProgress.animateTo(1f, tween(duration, easing = FastOutSlowInEasing))
-        }
-    }
-
-    val animAlpha = when (config.openingAnimation) {
-        OpeningAnimation.FADE, OpeningAnimation.SLIDE, OpeningAnimation.ZOOM -> animProgress.value
-        else -> 1f
-    }
-    val animScale = if (config.openingAnimation == OpeningAnimation.ZOOM) {
-        0.78f + 0.22f * animProgress.value
-    } else 1f
-    val animOffsetYDp = if (config.openingAnimation == OpeningAnimation.SLIDE) {
-        (1f - animProgress.value) * 26f
-    } else 0f
-
-    val displayedTime = if (config.openingAnimation == OpeningAnimation.TYPEWRITER) {
-        val count = (timeText.length * animProgress.value).roundToInt().coerceIn(0, timeText.length)
-        timeText.substring(0, count)
-    } else timeText
+    // Text & widget animations completely disabled
+    val animAlpha = 1f
+    val animScale = 1f
+    val animOffsetYDp = 0f
+    val displayedTime = timeText
 
     // Multi-tap detector state
     var tapCount by remember { mutableStateOf(0) }
@@ -201,7 +179,7 @@ fun CoverScreenPreview(
         }
     }
 
-    val outerShape = RoundedCornerShape(if (showDeviceFrame) 24.dp else 18.dp)
+    val outerShape = RoundedCornerShape(if (showDeviceFrame) 24.dp else 14.dp)
 
     Box(
         modifier = modifier
@@ -218,7 +196,7 @@ fun CoverScreenPreview(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(if (showDeviceFrame) 18.dp else 12.dp))
                 .pointerInput(interactive, config.tripleTapAction) {
                     if (!interactive) return@pointerInput
                     detectTapGestures {
@@ -230,9 +208,25 @@ fun CoverScreenPreview(
         ) {
             val boxW = constraints.maxWidth.toFloat()
             val boxH = constraints.maxHeight.toFloat()
-            val scaleFactor = (boxW / 748f).coerceIn(0.26f, 1.15f)
+            val isWide = boxW > boxH * 1.4f
+            val scaleFactor = (minOf(boxW, boxH) / 748f).coerceIn(0.08f, 1.8f)
 
-            // 1. Live Background Layer (supports instant edits!)
+            // 0. Optional solid/tinted Widget Background (Samsung-style, behind image & clock)
+            if (config.widgetBgEnabled && config.widgetBgOpacity > 0.01f) {
+                val bgCornerDp = with(LocalDensity.current) {
+                    (config.widgetBgCornerRadiusDp * scaleFactor * 1.8f).toDp()
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(bgCornerDp))
+                        .background(
+                            Color(config.widgetBgColor).copy(alpha = config.widgetBgOpacity.coerceIn(0f, 1f))
+                        )
+                )
+            }
+
+            // 1. Live Background Photo Layer (supports instant edits!)
             if (bgBitmap != null) {
                 LiveStyledBackgroundImage(
                     bitmap = bgBitmap,
@@ -240,7 +234,7 @@ fun CoverScreenPreview(
                     scaleFactor = scaleFactor,
                     modifier = Modifier.fillMaxSize()
                 )
-            } else {
+            } else if (!config.widgetBgEnabled) {
                 DefaultMountainDuskWallpaper(
                     dimming = config.bgDimming,
                     modifier = Modifier.fillMaxSize()
@@ -339,33 +333,32 @@ fun CoverScreenPreview(
                 val timeFontWeight = resolveFontWeight(config.timeFont)
                 val neonGlow = config.theme == CoverTheme.NEON
                 val density = LocalDensity.current
-                val timePx = (config.timeSizeSp * scaleFactor * 2.65f)
-                    .coerceIn(40f * scaleFactor / 1.203f, boxH * 0.34f)
+                val timePx = (config.timeSizeSp * scaleFactor * (if (isWide) 2.25f else 2.65f))
+                    .coerceIn(14f * scaleFactor, boxH * 0.34f)
                 val timeSp = with(density) { (timePx / fontScale).toSp() }
+                val shadowBlur = config.textShadowRadiusDp * scaleFactor * 1.4f
+                val shadowCol = Color(config.textShadowColor).copy(alpha = config.textShadowOpacity.coerceIn(0f, 1f))
                 val timeStyle = TextStyle(
                     fontFamily = timeFontFamily,
                     fontWeight = timeFontWeight,
                     fontSize = timeSp,
                     color = Color(config.timeColor),
                     letterSpacing = timeSp * (if (config.theme == CoverTheme.NEON) 0.08f else config.timeLetterSpacing),
-                    shadow = Shadow(
-                        color = if (neonGlow) Color(config.timeColor).copy(alpha = 0.85f) else Color(0x88000000),
-                        offset = if (neonGlow) Offset.Zero else Offset(0f, 3f * scaleFactor),
-                        blurRadius = if (neonGlow) 20f * scaleFactor else 12f * scaleFactor
-                    )
+                    shadow = if (neonGlow) {
+                        Shadow(color = Color(config.timeColor).copy(alpha = 0.85f), offset = Offset.Zero, blurRadius = 20f * scaleFactor)
+                    } else if (shadowBlur > 0.2f && config.textShadowOpacity > 0.01f) {
+                        Shadow(color = shadowCol, offset = Offset(0f, 3f * scaleFactor), blurRadius = shadowBlur)
+                    } else Shadow()
                 )
+
+                val txPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.timeOffsetX * boxW * 0.45f).roundToInt()
+                val tyPx = if (isWide) (-boxH * 0.20f).roundToInt() else (config.timeOffsetY * boxH * 0.45f).roundToInt()
 
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset {
-                            IntOffset(
-                                (config.timeOffsetX * boxW * 0.45f).roundToInt(),
-                                (config.timeOffsetY * boxH * 0.45f + animOffsetYDp * scaleFactor).roundToInt()
-                            )
-                        }
-                        .alpha(config.timeOpacity * animAlpha)
-                        .scale(animScale)
+                        .offset { IntOffset(txPx, tyPx) }
+                        .alpha(config.timeOpacity)
                         .padding((config.elementPaddingDp * scaleFactor).dp)
                         .then(dragCueModifier(activeDragTarget == "time"))
                         .then(
@@ -395,7 +388,8 @@ fun CoverScreenPreview(
                                 text = "$hourStr\n$minStr",
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 style = timeStyle.copy(
-                                    lineHeight = timeStyle.fontSize * config.timeLineHeight,
+                                    fontSize = timeSp * 0.85f,
+                                    lineHeight = timeSp * 0.85f * config.timeLineHeight,
                                     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
                                 )
                             )
@@ -406,7 +400,7 @@ fun CoverScreenPreview(
                                 FlipDigitCard(minStr, Color(config.timeColor), scaleFactor)
                             }
                         }
-                        else -> Text(displayedTime, style = timeStyle)
+                        else -> Text(displayedTime, style = timeStyle, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -414,16 +408,13 @@ fun CoverScreenPreview(
             // 4. Date Element (smooth drag using pointerInput(Unit)!)
             if (config.showDate) {
                 val dateFontFamily = resolveFontFamily(config.dateFont, config.customFontPath)
+                val dxPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.dateOffsetX * boxW * 0.45f).roundToInt()
+                val dyPx = if (isWide) (boxH * 0.06f).roundToInt() else (config.dateOffsetY * boxH * 0.45f).roundToInt()
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset {
-                            IntOffset(
-                                (config.dateOffsetX * boxW * 0.45f).roundToInt(),
-                                (config.dateOffsetY * boxH * 0.45f + animOffsetYDp * scaleFactor).roundToInt()
-                            )
-                        }
-                        .alpha(config.dateOpacity * animAlpha)
+                        .offset { IntOffset(dxPx, dyPx) }
+                        .alpha(config.dateOpacity)
                         .then(dragCueModifier(activeDragTarget == "date"))
                         .then(
                             if (allowElementDrag) {
@@ -448,17 +439,23 @@ fun CoverScreenPreview(
                 ) {
                     val density = LocalDensity.current
                     val datePx = (config.dateSizeSp * scaleFactor * 2.4f)
-                        .coerceIn(18f * scaleFactor / 1.203f, 64f * scaleFactor / 1.203f)
+                        .coerceIn(7f * scaleFactor, 64f * scaleFactor / 1.203f)
                     val dateSp = with(density) { (datePx / fontScale).toSp() }
+                    val shadowBlur = config.textShadowRadiusDp * scaleFactor * 1.1f
+                    val shadowCol = Color(config.textShadowColor).copy(alpha = config.textShadowOpacity.coerceIn(0f, 1f))
                     Text(
                         text = dateText,
+                        maxLines = 1,
+                        softWrap = false,
                         style = TextStyle(
                             fontFamily = dateFontFamily,
                             fontSize = dateSp,
                             letterSpacing = dateSp * config.dateLetterSpacing,
                             fontWeight = FontWeight.Normal,
                             color = Color(config.dateColor),
-                            shadow = Shadow(color = Color(0x96000000), offset = Offset(0f, 2f * scaleFactor), blurRadius = 8f * scaleFactor)
+                            shadow = if (shadowBlur > 0.2f && config.textShadowOpacity > 0.01f) {
+                                Shadow(color = shadowCol, offset = Offset(0f, 2f * scaleFactor), blurRadius = shadowBlur)
+                            } else Shadow()
                         )
                     )
                 }
@@ -466,16 +463,13 @@ fun CoverScreenPreview(
 
             // 5. Battery Element (ALWAYS draggable when visible & not baked into Analog dial ring!)
             if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
+                val bxPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.batteryOffsetX * boxW * 0.45f).roundToInt()
+                val byPx = if (isWide) (boxH * 0.26f).roundToInt() else (config.batteryOffsetY * boxH * 0.45f).roundToInt()
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset {
-                            IntOffset(
-                                (config.batteryOffsetX * boxW * 0.45f).roundToInt(),
-                                (config.batteryOffsetY * boxH * 0.45f + animOffsetYDp * scaleFactor).roundToInt()
-                            )
-                        }
-                        .alpha(config.batteryOpacity * animAlpha)
+                        .offset { IntOffset(bxPx, byPx) }
+                        .alpha(config.batteryOpacity)
                         .padding((config.elementPaddingDp * scaleFactor).dp)
                         .then(dragCueModifier(activeDragTarget == "battery"))
                         .then(

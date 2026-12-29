@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,6 +123,8 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
     val deviceStatus by vm.deviceStatus.collectAsState()
     val installedApps by vm.installedApps.collectAsState()
     val statusMessage by vm.statusMessage.collectAsState()
+    val canUndo by vm.canUndo.collectAsState()
+    val canRedo by vm.canRedo.collectAsState()
 
     ZFlipCoverWidgetTheme(themeMode = config.appThemeMode) {
         val snackbarHostState = remember { SnackbarHostState() }
@@ -164,45 +167,41 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: Routes.HOME
 
-    val showBottomBar = currentRoute in setOf(Routes.HOME, Routes.STUDIO, Routes.THEMES, Routes.SETTINGS)
+    // Removed Studio tab — only 3 clean tabs: Home, Themes, Settings
+    val showBottomBar = currentRoute in setOf(Routes.HOME, Routes.THEMES, Routes.SETTINGS)
 
     Scaffold(
         containerColor = BgDark,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(BgDark)
+                        .padding(horizontal = 44.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(com.jsuyog.zflipcoverwidget.ui.theme.BorderSubtle)
-                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(58.dp)
-                            .padding(horizontal = 12.dp),
+                            .height(60.dp)
+                            .clip(RoundedCornerShape(30.dp))
+                            .background(SurfaceDark)
+                            .border(1.dp, com.jsuyog.zflipcoverwidget.ui.theme.BorderSubtle, RoundedCornerShape(30.dp))
+                            .padding(horizontal = 10.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FloatingNavPillItem("home", Icons.Rounded.Home, currentRoute == Routes.HOME) {
+                        FloatingNavPillItem("Home", Icons.Rounded.Home, currentRoute == Routes.HOME) {
                             navController.navigate(Routes.HOME) {
                                 popUpTo(Routes.HOME) { inclusive = true }
                                 launchSingleTop = true
                             }
                         }
-                        FloatingNavPillItem("studio", Icons.Rounded.Tune, currentRoute == Routes.STUDIO) {
-                            navController.navigate(Routes.STUDIO) { launchSingleTop = true }
-                        }
-                        FloatingNavPillItem("themes", Icons.Rounded.Palette, currentRoute == Routes.THEMES) {
+                        FloatingNavPillItem("Themes", Icons.Rounded.Palette, currentRoute == Routes.THEMES) {
                             navController.navigate(Routes.THEMES) { launchSingleTop = true }
                         }
-                        FloatingNavPillItem("settings", Icons.Rounded.Settings, currentRoute == Routes.SETTINGS) {
+                        FloatingNavPillItem("Settings", Icons.Rounded.Settings, currentRoute == Routes.SETTINGS) {
                             navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
                         }
                     }
@@ -227,6 +226,7 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
                     onOpenShortcutStudio = { navController.navigate(Routes.SHORTCUT_STUDIO) },
                     onOpenGestureStudio = { navController.navigate(Routes.GESTURE_STUDIO) },
                     onOpenPreview = { navController.navigate(Routes.PREVIEW) },
+                    onTogglePreviewMode = { is4x2 -> vm.updateConfig { it.copy(previewMode4x2 = is4x2) } },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onSelectTheme = { vm.applyThemePreset(it) },
                     onApplyToCover = { vm.saveAndApply() }
@@ -269,6 +269,10 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
                     onReset = { vm.resetClockDefaults() },
                     onSave = { vm.saveAndApply(refreshWidget = false, message = "Clock saved") },
                     onApply = { vm.saveAndApply(message = "Clock applied to Cover Screen") },
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    onUndo = { vm.undo() },
+                    onRedo = { vm.redo() },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -280,6 +284,10 @@ private fun ZFlipCoverRoot(vm: MainViewModel = viewModel()) {
                     onPickPhoto = { vm.importBackgroundPhoto(it) },
                     onSaveBackground = { vm.saveBackgroundEdits() },
                     onResetBackground = { vm.resetBackground() },
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    onUndo = { vm.undo() },
+                    onRedo = { vm.redo() },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -324,16 +332,17 @@ private fun FloatingNavPillItem(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (selected) TextPrimary else Color.Transparent)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = if (selected) TextPrimary else TextSecondary,
-            fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) SurfaceDark else TextSecondary,
+            modifier = Modifier.size(21.dp)
         )
     }
 }

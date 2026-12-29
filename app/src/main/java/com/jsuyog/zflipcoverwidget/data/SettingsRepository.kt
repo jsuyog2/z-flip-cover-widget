@@ -85,6 +85,13 @@ class SettingsRepository(private val context: Context) {
         val BG_GRAYSCALE = booleanPreferencesKey("bg_grayscale")
         val BG_CROP_SHAPE = stringPreferencesKey("bg_crop_shape")
         val BG_SHAPE_BLUR = floatPreferencesKey("bg_shape_blur")
+        val WIDGET_BG_ENABLED = booleanPreferencesKey("widget_bg_enabled")
+        val WIDGET_BG_COLOR = longPreferencesKey("widget_bg_color")
+        val WIDGET_BG_OPACITY = floatPreferencesKey("widget_bg_opacity")
+        val WIDGET_BG_CORNER = floatPreferencesKey("widget_bg_corner")
+        val TEXT_SHADOW_RADIUS = floatPreferencesKey("text_shadow_radius")
+        val TEXT_SHADOW_COLOR = longPreferencesKey("text_shadow_color")
+        val TEXT_SHADOW_OPACITY = floatPreferencesKey("text_shadow_opacity")
         val BG_VERSION = longPreferencesKey("bg_version")
 
         val BTN1_ENABLED = booleanPreferencesKey("btn1_enabled")
@@ -190,6 +197,13 @@ class SettingsRepository(private val context: Context) {
             bgGrayscale = p[Keys.BG_GRAYSCALE] ?: false,
             bgCropShape = enumOrDefault(p[Keys.BG_CROP_SHAPE], ImageCropShape.SQUARE),
             bgShapeBlurDp = p[Keys.BG_SHAPE_BLUR] ?: 0f,
+            widgetBgEnabled = p[Keys.WIDGET_BG_ENABLED] ?: false,
+            widgetBgColor = p[Keys.WIDGET_BG_COLOR] ?: 0xFF0E1014L,
+            widgetBgOpacity = p[Keys.WIDGET_BG_OPACITY] ?: 0.72f,
+            widgetBgCornerRadiusDp = p[Keys.WIDGET_BG_CORNER] ?: 28f,
+            textShadowRadiusDp = p[Keys.TEXT_SHADOW_RADIUS] ?: 8f,
+            textShadowColor = p[Keys.TEXT_SHADOW_COLOR] ?: 0xFF000000L,
+            textShadowOpacity = p[Keys.TEXT_SHADOW_OPACITY] ?: 0.58f,
             bgVersion = p[Keys.BG_VERSION] ?: 0L,
 
             button1Enabled = p[Keys.BTN1_ENABLED] ?: true,
@@ -296,6 +310,13 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_GRAYSCALE] = c.bgGrayscale
             p[Keys.BG_CROP_SHAPE] = c.bgCropShape.name
             p[Keys.BG_SHAPE_BLUR] = c.bgShapeBlurDp
+            p[Keys.WIDGET_BG_ENABLED] = c.widgetBgEnabled
+            p[Keys.WIDGET_BG_COLOR] = c.widgetBgColor
+            p[Keys.WIDGET_BG_OPACITY] = c.widgetBgOpacity
+            p[Keys.WIDGET_BG_CORNER] = c.widgetBgCornerRadiusDp
+            p[Keys.TEXT_SHADOW_RADIUS] = c.textShadowRadiusDp
+            p[Keys.TEXT_SHADOW_COLOR] = c.textShadowColor
+            p[Keys.TEXT_SHADOW_OPACITY] = c.textShadowOpacity
             p[Keys.BG_VERSION] = c.bgVersion
 
             p[Keys.BTN1_ENABLED] = c.button1Enabled

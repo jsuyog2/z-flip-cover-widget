@@ -63,6 +63,10 @@ fun BackgroundStudioScreen(
     onPickPhoto: (Uri) -> Unit,
     onSaveBackground: () -> Unit,
     onResetBackground: () -> Unit,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     val photoPicker = rememberLauncherForActivityResult(
@@ -71,7 +75,7 @@ fun BackgroundStudioScreen(
         if (uri != null) onPickPhoto(uri)
     }
 
-    val tabs = listOf("Adjust", "Frame", "Edge", "Border")
+    val tabs = listOf("Adjust", "Frame", "Edge", "Border", "BG")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
@@ -81,30 +85,55 @@ fun BackgroundStudioScreen(
     ) {
         StudioTopBar(
             title = "Background Studio",
-            subtitle = "4×4 (1:1) live editor • tap Save BG to apply",
-            onBack = onBack
+            subtitle = "Live editor • photo & widget BG",
+            onBack = onBack,
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "↶",
+                        color = if (canUndo) TextPrimary else TextSecondary.copy(alpha = 0.35f),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SurfaceCard)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                            .clickable(enabled = canUndo) { onUndo() }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                    Text(
+                        "↷",
+                        color = if (canRedo) TextPrimary else TextSecondary.copy(alpha = 0.35f),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SurfaceCard)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                            .clickable(enabled = canRedo) { onRedo() }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+            }
         )
 
-        // Full 1:1 (4x4 grid) live preview
-        Box(
+        // Full-width aspect-aware preview (4x4 square or 4x2 wide)
+        val ratio = if (config.previewMode4x2) 2.0f else 1.0f
+        CoverScreenPreview(
+            config = config,
+            battery = battery,
+            interactive = false,
+            liveBackgroundEdit = true,
+            showDeviceFrame = !config.previewMode4x2,
+            aspectRatio = ratio,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                liveBackgroundEdit = true,
-                aspectRatio = 1.0f,
-                modifier = Modifier.height(255.dp)
-            )
-        }
+                .padding(horizontal = 10.dp)
+        )
 
         Spacer(Modifier.height(10.dp))
 
-        // 4 Tabs: Adjust | Frame | Edge | Border
+        // 5 Tabs: Adjust | Frame | Edge | Border | BG
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -312,6 +341,41 @@ fun BackgroundStudioScreen(
                         Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.bgBorderColor) { hex ->
                             onUpdate { it.copy(bgBorderColor = hex) }
+                        }
+                    }
+
+                    4 -> {
+                        // Samsung-style solid/tinted Widget Background (behind photo & clock)
+                        SettingToggleRow(
+                            title = "Background",
+                            subtitle = "Show solid or tinted card behind widget",
+                            checked = config.widgetBgEnabled,
+                            onCheckedChange = { on -> onUpdate { it.copy(widgetBgEnabled = on) } }
+                        )
+                        if (config.widgetBgEnabled) {
+                            Spacer(Modifier.height(4.dp))
+                            LabeledSlider(
+                                label = "Opacity",
+                                valueText = "${(config.widgetBgOpacity * 100).roundToInt()}%",
+                                value = config.widgetBgOpacity,
+                                valueRange = 0f..1f
+                            ) { v ->
+                                onUpdate { it.copy(widgetBgOpacity = v) }
+                            }
+                            LabeledSlider(
+                                label = "Corner Radius",
+                                valueText = "${config.widgetBgCornerRadiusDp.roundToInt()}dp",
+                                value = config.widgetBgCornerRadiusDp,
+                                valueRange = 0f..48f
+                            ) { v ->
+                                onUpdate { it.copy(widgetBgCornerRadiusDp = v) }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text("Colours", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(4.dp))
+                            ColorPalettePicker(config.widgetBgColor) { hex ->
+                                onUpdate { it.copy(widgetBgColor = hex) }
+                            }
                         }
                     }
                 }

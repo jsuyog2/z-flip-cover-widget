@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -308,53 +309,60 @@ fun LabeledSlider(
     modifier: Modifier = Modifier,
     onValueChange: (Float) -> Unit
 ) {
-    // Minimalist Swiss capsule slider matching uploaded screenshot (label left, value right, vertical bar thumb)
-    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f))
-        .coerceIn(0f, 1f)
-    Box(
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .height(44.dp)
+            .padding(vertical = 3.dp)
+            .height(42.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(SurfaceElevated.copy(alpha = 0.55f))
+            .background(SurfaceElevated.copy(alpha = 0.50f))
             .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+            .pointerInput(valueRange) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.pressed) {
+                            val x = change.position.x.coerceIn(0f, size.width.toFloat())
+                            val f = if (size.width > 0) x / size.width.toFloat() else 0f
+                            onValueChange(valueRange.start + f * span)
+                            change.consume()
+                        }
+                    }
+                }
+            }
     ) {
-        // Active fill bar
+        val trackW = maxWidth
+        // Filled left segment
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction)
-                .height(44.dp)
+                .height(42.dp)
                 .background(SurfaceElevated)
         )
-        // Invisible Material Slider for smooth accessible drag/tap
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
+        // Thin vertical bar indicator (exact Swiss design match!)
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .padding(horizontal = 4.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = TextPrimary,
-                activeTrackColor = Color.Transparent,
-                inactiveTrackColor = Color.Transparent,
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent
-            )
+                .align(Alignment.CenterStart)
+                .padding(start = ((trackW - 4.dp) * fraction).coerceAtLeast(2.dp))
+                .width(2.5.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(TextPrimary)
         )
-        // Crisp inside labels (label left, value right)
+        // Crisp inside labels
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
-                .padding(horizontal = 14.dp),
+                .height(42.dp)
+                .padding(horizontal = 13.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(valueText, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(valueText, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

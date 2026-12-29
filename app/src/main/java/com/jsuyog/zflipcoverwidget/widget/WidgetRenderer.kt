@@ -58,7 +58,19 @@ object WidgetRenderer {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // 1. Background Layer (live raw photo with exact transforms OR default dusk wallpaper)
+        val isWide = w > h * 1.4f
+
+        // 0. Optional solid/tinted Widget Background (Samsung-style, behind image & clock)
+        if (config.widgetBgEnabled && config.widgetBgOpacity > 0.01f) {
+            val bgRadiusPx = config.widgetBgCornerRadiusDp * scale * 1.8f
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = applyAlpha(config.widgetBgColor.toInt(), config.widgetBgOpacity)
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), bgRadiusPx, bgRadiusPx, bgPaint)
+        }
+
+        // 1. Background Photo Layer (live raw photo with exact transforms OR default dusk wallpaper)
         val rawBg = if (config.hasCustomBackground) {
             StorageHelper.loadRawBackground(context) ?: StorageHelper.loadFlattenedBackground(context, 960)
         } else null
@@ -66,14 +78,14 @@ object WidgetRenderer {
         if (rawBg != null) {
             drawStyledBackground(canvas, rawBg, config, w.toFloat(), h.toFloat(), scale)
             rawBg.recycle()
-        } else {
+        } else if (!config.widgetBgEnabled) {
             drawDefaultMountainDusk(canvas, w.toFloat(), h.toFloat(), config.bgDimming)
         }
 
         // Frosted Card panel backdrop
         if (config.theme == CoverTheme.FROSTED_CARD && (config.showTime || config.showDate || config.showBattery)) {
             val panelW = w * 0.76f
-            val panelH = h * 0.42f
+            val panelH = h * (if (isWide) 0.62f else 0.42f)
             val left = (w - panelW) / 2f
             val top = (h - panelH) / 2f - h * 0.02f
             val rect = RectF(left, top, left + panelW, top + panelH)
@@ -92,6 +104,9 @@ object WidgetRenderer {
         val halfW = w * 0.45f
         val halfH = h * 0.45f
 
+        val shadowRadiusPx = config.textShadowRadiusDp * scale * 1.4f
+        val shadowCol = applyAlpha(config.textShadowColor.toInt(), config.textShadowOpacity)
+
         val now = Date()
         val hourPattern = if (config.use24HourFormat) "HH" else "hh"
         val hourStr = SimpleDateFormat(hourPattern, Locale.getDefault()).format(now)
@@ -102,16 +117,16 @@ object WidgetRenderer {
         val timeText = "$hourStr:$minStr$amPmSuffix"
         val dateText = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now)
 
-        // 2. Time Element
+        // 2. Time Element (dedicated right-half placement on 4x2 wide banner!)
         if (config.showTime) {
-            val tx = cx + config.timeOffsetX * halfW
-            val ty = cy + config.timeOffsetY * halfH
+            val tx = if (isWide) w * 0.68f else cx + config.timeOffsetX * halfW
+            val ty = if (isWide) h * 0.30f else cy + config.timeOffsetY * halfH
             if (config.theme == CoverTheme.ANALOG) {
                 drawAnalogDial(
                     canvas = canvas,
                     cx = tx,
-                    cy = ty,
-                    radius = (config.timeSizeSp * 2.1f * scale).coerceIn(w * 0.14f, w * 0.30f),
+                    cy = if (isWide) h * 0.46f else ty,
+                    radius = (config.timeSizeSp * 2.1f * scale).coerceIn(h * 0.16f, h * 0.34f),
                     dialColor = applyAlpha(config.timeColor.toInt(), config.timeOpacity),
                     ringColor = applyAlpha(config.batteryColor.toInt(), config.batteryOpacity),
                     batteryLevel = if (config.showBattery) battery.level else null
@@ -120,32 +135,42 @@ object WidgetRenderer {
                 val tf = resolveTypeface(config.timeFont, config.customFontPath)
                 val neon = config.theme == CoverTheme.NEON
                 val textColor = applyAlpha(config.timeColor.toInt(), config.timeOpacity)
-                val fontSizePx = (config.timeSizeSp * scale * 2.65f).coerceIn(40f, h * 0.34f)
+                val baseTimePx = if (isWide) {
+                    (config.timeSizeSp * scale * 2.35f).coerceIn(36f, h * 0.34f)
+                } else {
+                    (config.timeSizeSp * scale * 2.65f).coerceIn(40f, h * 0.34f)
+                }
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                     color = textColor
-                    textSize = fontSizePx
+                    textSize = baseTimePx
                     typeface = tf
                     textAlign = Paint.Align.CENTER
                     isLinearText = true
                     letterSpacing = config.timeLetterSpacing
                     if (neon) {
                         setShadowLayer(20f * scale, 0f, 0f, textColor)
-                    } else {
-                        setShadowLayer(12f * scale, 0f, 3f * scale, Color.argb(145, 0, 0, 0))
+                    } else if (shadowRadiusPx > 0.2f && config.textShadowOpacity > 0.01f) {
+                        setShadowLayer(shadowRadiusPx, 0f, 3f * scale, shadowCol)
                     }
+                }
+                // Keep time comfortably inside horizontal bounds (prevents right-edge clipping of "pm"!)
+                val maxTimeW = if (isWide) w * 0.52f else w * 0.90f
+                val measured = paint.measureText(timeText)
+                if (measured > maxTimeW && config.theme != CoverTheme.BOLD_STACK && config.theme != CoverTheme.RETRO_FLIP) {
+                    paint.textSize = baseTimePx * (maxTimeW / measured)
                 }
                 val fm = paint.fontMetrics
                 val baselineOffset = -(fm.ascent + fm.descent) / 2f
 
                 when (config.theme) {
                     CoverTheme.BOLD_STACK -> {
-                        val lineGap = fontSizePx * (config.timeLineHeight * 0.50f)
+                        val lineGap = paint.textSize * (config.timeLineHeight * 0.50f)
                         canvas.drawText(hourStr, tx, ty + baselineOffset - lineGap, paint)
                         canvas.drawText(minStr, tx, ty + baselineOffset + lineGap, paint)
                     }
                     CoverTheme.RETRO_FLIP -> {
-                        val cardW = fontSizePx * 1.35f
-                        val cardH = fontSizePx * 1.25f
+                        val cardW = paint.textSize * 1.35f
+                        val cardH = paint.textSize * 1.25f
                         val gap = 10f * scale
                         drawFlipCard(canvas, tx - cardW / 2f - gap / 2f, ty, cardW, cardH, hourStr, textColor, scale)
                         drawFlipCard(canvas, tx + cardW / 2f + gap / 2f, ty, cardW, cardH, minStr, textColor, scale)
@@ -159,8 +184,8 @@ object WidgetRenderer {
 
         // 3. Date Element
         if (config.showDate) {
-            val dx = cx + config.dateOffsetX * halfW
-            val dy = cy + config.dateOffsetY * halfH
+            val dx = if (isWide) w * 0.68f else cx + config.dateOffsetX * halfW
+            val dy = if (isWide) h * 0.56f else cy + config.dateOffsetY * halfH
             val tf = resolveTypeface(config.dateFont, config.customFontPath)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = applyAlpha(config.dateColor.toInt(), config.dateOpacity)
@@ -169,7 +194,9 @@ object WidgetRenderer {
                 textAlign = Paint.Align.CENTER
                 isLinearText = true
                 letterSpacing = config.dateLetterSpacing
-                setShadowLayer(8f * scale, 0f, 2f * scale, Color.argb(150, 0, 0, 0))
+                if (shadowRadiusPx > 0.2f && config.textShadowOpacity > 0.01f) {
+                    setShadowLayer(shadowRadiusPx * 0.8f, 0f, 2f * scale, shadowCol)
+                }
             }
             val fm = paint.fontMetrics
             canvas.drawText(dateText, dx, dy - (fm.ascent + fm.descent) / 2f, paint)
@@ -177,8 +204,8 @@ object WidgetRenderer {
 
         // 4. Battery Element (honors config.batteryFont, batteryGapDp & draws battery vector icon!)
         if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
-            val bx = cx + config.batteryOffsetX * halfW
-            val by = cy + config.batteryOffsetY * halfH
+            val bx = if (isWide) w * 0.68f else cx + config.batteryOffsetX * halfW
+            val by = if (isWide) h * 0.76f else cy + config.batteryOffsetY * halfH
             val battTf = resolveTypeface(config.batteryFont, config.customFontPath)
             drawBatteryIndicator(
                 context = context,

@@ -187,6 +187,20 @@ data class WidgetConfig(
     val bgCropShape: ImageCropShape = ImageCropShape.SQUARE,
     val bgShapeBlurDp: Float = 0f,
 
+    // Solid/tinted Widget Background (Samsung-style behind the image/clock)
+    val widgetBgEnabled: Boolean = false,
+    val widgetBgColor: Long = 0xFF0E1014L,
+    val widgetBgOpacity: Float = 0.72f,
+    val widgetBgCornerRadiusDp: Float = 28f,
+
+    // Text Shadow controls (blur radius, opacity, color)
+    val textShadowRadiusDp: Float = 8f,
+    val textShadowColor: Long = 0xFF000000L,
+    val textShadowOpacity: Float = 0.58f,
+
+    // Live preview aspect ratio toggle (4x4 vs 4x2)
+    val previewMode4x2: Boolean = false,
+
     // Floating shortcuts (independently movable anywhere on widget!)
     val button1Enabled: Boolean = true,
     val button1Package: String = "",

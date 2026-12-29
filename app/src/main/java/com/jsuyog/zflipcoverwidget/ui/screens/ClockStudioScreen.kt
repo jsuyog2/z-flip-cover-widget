@@ -63,12 +63,15 @@ fun ClockStudioScreen(
     onReset: () -> Unit,
     onSave: () -> Unit,
     onApply: () -> Unit,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
-    // Consolidated 4 tabs: Position & Space controls live directly inside Time / Date / Batt tabs!
-    val tabs = listOf("Time", "Date", "Batt", "Anim")
+    // 4 tabs (Anim removed completely — replaced with Shadow controls!)
+    val tabs = listOf("Time", "Date", "Batt", "Shadow")
     var selectedTab by remember { mutableIntStateOf(0) }
-    var animReplay by remember { mutableIntStateOf(0) }
 
     val fontPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -83,41 +86,65 @@ fun ClockStudioScreen(
     ) {
         StudioTopBar(
             title = "Clock Studio",
-            subtitle = "Drag Time, Date, or Battery right on preview",
-            onBack = onBack
+            subtitle = "Drag Time, Date, or Battery",
+            onBack = onBack,
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "↶",
+                        color = if (canUndo) TextPrimary else TextSecondary.copy(alpha = 0.35f),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SurfaceCard)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                            .clickable(enabled = canUndo) { onUndo() }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                    Text(
+                        "↷",
+                        color = if (canRedo) TextPrimary else TextSecondary.copy(alpha = 0.35f),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SurfaceCard)
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(50))
+                            .clickable(enabled = canRedo) { onRedo() }
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+            }
         )
 
-        // 1:1 (4x4 grid) pinned preview
-        Box(
+        // Full-width aspect-aware preview (4x4 square or 4x2 wide)
+        val ratio = if (config.previewMode4x2) 2.0f else 1.0f
+        CoverScreenPreview(
+            config = config,
+            battery = battery,
+            interactive = false,
+            allowElementDrag = true,
+            liveBackgroundEdit = true,
+            showDeviceFrame = !config.previewMode4x2,
+            aspectRatio = ratio,
+            onElementDrag = { target, x, y ->
+                onUpdate { c ->
+                    when (target) {
+                        "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
+                        "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
+                        else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CoverScreenPreview(
-                config = config,
-                battery = battery,
-                interactive = false,
-                allowElementDrag = true,
-                liveBackgroundEdit = true,
-                aspectRatio = 1.0f,
-                animationTrigger = animReplay,
-                onElementDrag = { target, x, y ->
-                    onUpdate { c ->
-                        when (target) {
-                            "time" -> c.copy(timeOffsetX = x, timeOffsetY = y)
-                            "date" -> c.copy(dateOffsetX = x, dateOffsetY = y)
-                            else -> c.copy(batteryOffsetX = x, batteryOffsetY = y)
-                        }
-                    }
-                },
-                modifier = Modifier.height(250.dp)
-            )
-        }
+                .padding(horizontal = 10.dp)
+        )
 
         Spacer(Modifier.height(10.dp))
 
-        // Clean 4 Tabs: Time | Date | Batt | Anim
+        // Clean 4 Tabs: Time | Date | Batt | Shadow
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -343,44 +370,25 @@ fun ClockStudioScreen(
                     }
 
                     3 -> {
-                        // ANIM tab
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OpeningAnimation.entries.forEach { anim ->
-                                val active = config.openingAnimation == anim
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) AccentViolet else SurfaceElevated)
-                                        .clickable {
-                                            onUpdate { it.copy(openingAnimation = anim) }
-                                            animReplay += 1
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(anim.displayName, color = if (active) Color.White else TextPrimary, fontSize = 11.5.sp)
-                                }
-                            }
+                        // SHADOW tab (replaces removed Anim tab!)
+                        LabeledSlider("Shadow Blur", "${config.textShadowRadiusDp.roundToInt()}dp", config.textShadowRadiusDp, 0f..24f) { v ->
+                            onUpdate { it.copy(textShadowRadiusDp = v) }
+                        }
+                        LabeledSlider("Shadow Opacity", "${(config.textShadowOpacity * 100).roundToInt()}%", config.textShadowOpacity, 0f..1f) { v ->
+                            onUpdate { it.copy(textShadowOpacity = v) }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Shadow Color", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
+                        ColorPalettePicker(config.textShadowColor) { hex ->
+                            onUpdate { it.copy(textShadowColor = hex) }
                         }
                         Spacer(Modifier.height(8.dp))
-                        LabeledSlider("Speed", "${String.format("%.1f", config.animationSpeed)}x", config.animationSpeed, 0.5f..2.0f) { v ->
-                            onUpdate { it.copy(animationSpeed = v) }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SecondaryActionButton(
-                                text = "Replay",
-                                onClick = { animReplay += 1 },
-                                modifier = Modifier.weight(1f).height(40.dp)
-                            )
-                            SecondaryActionButton(
-                                text = "Center All",
-                                onClick = { onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) } },
-                                modifier = Modifier.weight(1f).height(40.dp)
-                            )
-                        }
+                        SecondaryActionButton(
+                            text = "Center All Elements",
+                            onClick = { onUpdate { it.copy(timeOffsetX = 0f, dateOffsetX = 0f, batteryOffsetX = 0f) } },
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                        )
                     }
                 }
             }

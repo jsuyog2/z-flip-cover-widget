@@ -99,8 +99,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    private val undoStack = ArrayDeque<WidgetConfig>()
+    private val redoStack = ArrayDeque<WidgetConfig>()
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+    private val _canRedo = MutableStateFlow(false)
+    val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
+    private var lastUndoPushMs = 0L
+
+    private fun syncUndoRedoState() {
+        _canUndo.value = undoStack.isNotEmpty()
+        _canRedo.value = redoStack.isNotEmpty()
+    }
+
     fun updateConfig(transform: (WidgetConfig) -> WidgetConfig) {
-        _config.value = transform(_config.value)
+        val prev = _config.value
+        val next = transform(prev)
+        if (next == prev) return
+        val now = System.currentTimeMillis()
+        if (undoStack.isEmpty() || now - lastUndoPushMs > 380L) {
+            undoStack.addLast(prev)
+            if (undoStack.size > 30) undoStack.removeFirst()
+            lastUndoPushMs = now
+        }
+        redoStack.clear()
+        _config.value = next
+        syncUndoRedoState()
+    }
+
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        redoStack.addLast(_config.value)
+        _config.value = undoStack.removeLast()
+        lastUndoPushMs = 0L
+        syncUndoRedoState()
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        undoStack.addLast(_config.value)
+        _config.value = redoStack.removeLast()
+        lastUndoPushMs = 0L
+        syncUndoRedoState()
     }
 
     fun saveAndApply(refreshWidget: Boolean = true, message: String = "Applied to Cover Screen") {
