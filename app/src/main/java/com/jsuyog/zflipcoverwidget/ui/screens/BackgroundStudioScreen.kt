@@ -20,7 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jsuyog.zflipcoverwidget.data.BatteryState
 import com.jsuyog.zflipcoverwidget.data.BgFitMode
-import com.jsuyog.zflipcoverwidget.data.FrameEffect
+import com.jsuyog.zflipcoverwidget.data.ImageCropShape
 import com.jsuyog.zflipcoverwidget.data.WidgetConfig
 import com.jsuyog.zflipcoverwidget.ui.components.ColorPalettePicker
 import com.jsuyog.zflipcoverwidget.ui.components.CoverScreenPreview
@@ -75,7 +75,9 @@ fun BackgroundStudioScreen(
         if (uri != null) onPickPhoto(uri)
     }
 
-    val tabs = listOf("Adjust", "Frame", "Edge", "Border", "BG")
+    // Clean 3 tabs: Adjust (Image) | Edge (Image) | BG (Widget Card + Border)
+    // Frame tab removed; Border controls moved inside BG tab!
+    val tabs = listOf("Adjust", "Edge", "BG")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
@@ -85,10 +87,10 @@ fun BackgroundStudioScreen(
     ) {
         StudioTopBar(
             title = "Background Studio",
-            subtitle = "Live editor • photo & widget BG",
+            subtitle = "Image settings & widget background",
             onBack = onBack,
             trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "↶",
                         color = if (canUndo) TextPrimary else TextSecondary.copy(alpha = 0.35f),
@@ -99,7 +101,7 @@ fun BackgroundStudioScreen(
                             .background(SurfaceCard)
                             .border(1.dp, BorderSubtle, RoundedCornerShape(50))
                             .clickable(enabled = canUndo) { onUndo() }
-                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                     Text(
                         "↷",
@@ -111,7 +113,7 @@ fun BackgroundStudioScreen(
                             .background(SurfaceCard)
                             .border(1.dp, BorderSubtle, RoundedCornerShape(50))
                             .clickable(enabled = canRedo) { onRedo() }
-                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -128,37 +130,37 @@ fun BackgroundStudioScreen(
             aspectRatio = ratio,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 8.dp)
         )
 
         Spacer(Modifier.height(10.dp))
 
-        // 5 Tabs: Adjust | Frame | Edge | Border | BG
+        // Clean 3 Tabs: Adjust | Edge | BG
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(SurfaceCard)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             tabs.forEachIndexed { idx, title ->
                 val active = idx == selectedTab
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(if (active) AccentViolet else Color.Transparent)
                         .clickable { selectedTab = idx }
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         title,
                         color = if (active) Color.White else TextSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -173,27 +175,30 @@ fun BackgroundStudioScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            GlassCard(paddingDp = 12) {
+            GlassCard(paddingDp = 16) {
                 when (selectedTab) {
                     0 -> {
+                        // ADJUST tab — controls applied directly to the uploaded image
+                        Text("Image Fit", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BgFitMode.entries.forEach { mode ->
                                 val active = config.bgFitMode == mode
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(if (active) AccentViolet else SurfaceElevated)
                                         .clickable { onUpdate { it.copy(bgFitMode = mode) } }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(mode.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.5.sp)
+                                    Text(mode.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Dimming", "${(config.bgDimming * 100).roundToInt()}%", config.bgDimming, 0f..0.75f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgDimming = v) }
                             }
@@ -201,10 +206,7 @@ fun BackgroundStudioScreen(
                                 onUpdate { it.copy(bgOpacity = v) }
                             }
                         }
-                        LabeledSlider("Edge Blur", "${config.bgShapeBlurDp.roundToInt()}dp", config.bgShapeBlurDp, 0f..36f) { v ->
-                            onUpdate { it.copy(bgShapeBlurDp = v) }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Zoom", "${String.format("%.2f", config.bgZoom)}x", config.bgZoom, 0.6f..2.5f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgZoom = v) }
                             }
@@ -212,7 +214,7 @@ fun BackgroundStudioScreen(
                                 onUpdate { it.copy(bgRotation = v) }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Pan X", "${(config.bgPanX * 100).roundToInt()}%", config.bgPanX, -1f..1f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgPanX = v) }
                             }
@@ -223,39 +225,10 @@ fun BackgroundStudioScreen(
                     }
 
                     1 -> {
-                        Text("Original Frame Effects", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(8.dp))
-                        FrameEffect.entries.chunked(3).forEach { rowEffects ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowEffects.forEach { effect ->
-                                    val active = config.bgFrameEffect == effect
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (active) AccentViolet else SurfaceElevated)
-                                            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
-                                            .clickable { onUpdate { it.copy(bgFrameEffect = effect) } }
-                                            .padding(vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(effect.displayName, color = if (active) Color.White else TextPrimary, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    2 -> {
-                        // Shape Crop + Perimeter Blur (Heart, Circle, Square, Oval, Diamond, Hexagon, Star)
-                        Text("Crop Shape", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        // EDGE tab — Crop Shape, Edge Blur, Feather Sides, Vignette, B&W (all applied to the image!)
+                        Text("Crop Shape", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
-                        val shapeRows = com.jsuyog.zflipcoverwidget.data.ImageCropShape.entries.chunked(4)
+                        val shapeRows = ImageCropShape.entries.chunked(4)
                         shapeRows.forEach { rowShapes ->
                             Row(
                                 modifier = Modifier
@@ -277,16 +250,15 @@ fun BackgroundStudioScreen(
                                 }
                             }
                         }
+                        Spacer(Modifier.height(4.dp))
                         LabeledSlider(
-                            label = "Shape Border Blur",
+                            label = "Edge Blur",
                             valueText = "${config.bgShapeBlurDp.roundToInt()}dp",
                             value = config.bgShapeBlurDp,
                             valueRange = 0f..36f
                         ) { v ->
                             onUpdate { it.copy(bgShapeBlurDp = v) }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        // Soft Merge / Feather + Left/Right/Top/Bottom toggles + Vignette + B&W
                         LabeledSlider(
                             label = "Edge Merge / Feather",
                             valueText = "${(config.bgEdgeFadeStrength * 100).roundToInt()}%",
@@ -296,7 +268,7 @@ fun BackgroundStudioScreen(
                             onUpdate { it.copy(bgEdgeFadeStrength = v) }
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Feather Sides", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Feather Sides", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             EdgeSideChip("Left", config.bgFadeLeft, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeLeft = !it.bgFadeLeft) } }
@@ -304,7 +276,7 @@ fun BackgroundStudioScreen(
                             EdgeSideChip("Top", config.bgFadeTop, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeTop = !it.bgFadeTop) } }
                             EdgeSideChip("Bottom", config.bgFadeBottom, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeBottom = !it.bgFadeBottom) } }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         LabeledSlider(
                             label = "Vignette",
                             valueText = "${(config.bgVignetteStrength * 100).roundToInt()}%",
@@ -315,14 +287,60 @@ fun BackgroundStudioScreen(
                         }
                         SettingToggleRow(
                             title = "Black & White Filter",
-                            subtitle = "Clean monochrome photo effect",
+                            subtitle = "Clean monochrome image effect",
                             checked = config.bgGrayscale,
                             onCheckedChange = { on -> onUpdate { it.copy(bgGrayscale = on) } }
                         )
                     }
 
-                    3 -> {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    2 -> {
+                        // BG tab — Solid/tinted Widget Background + all Border controls moved here!
+                        SettingToggleRow(
+                            title = "Background",
+                            subtitle = "Solid or tinted card behind widget",
+                            checked = config.widgetBgEnabled,
+                            onCheckedChange = { on -> onUpdate { it.copy(widgetBgEnabled = on) } }
+                        )
+                        if (config.widgetBgEnabled) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LabeledSlider(
+                                    label = "Opacity",
+                                    valueText = "${(config.widgetBgOpacity * 100).roundToInt()}%",
+                                    value = config.widgetBgOpacity,
+                                    valueRange = 0f..1f,
+                                    modifier = Modifier.weight(1f)
+                                ) { v ->
+                                    onUpdate { it.copy(widgetBgOpacity = v) }
+                                }
+                                LabeledSlider(
+                                    label = "Radius",
+                                    valueText = "${config.widgetBgCornerRadiusDp.roundToInt()}dp",
+                                    value = config.widgetBgCornerRadiusDp,
+                                    valueRange = 0f..48f,
+                                    modifier = Modifier.weight(1f)
+                                ) { v ->
+                                    onUpdate { it.copy(widgetBgCornerRadiusDp = v) }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text("Background Color", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
+                            ColorPalettePicker(config.widgetBgColor) { hex ->
+                                onUpdate { it.copy(widgetBgColor = hex) }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        // Border controls (moved inside BG tab!)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(BorderSubtle)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text("Border", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Width", "${config.bgBorderWidthDp.roundToInt()}dp", config.bgBorderWidthDp, 0f..16f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgBorderWidthDp = v) }
                             }
@@ -330,7 +348,7 @@ fun BackgroundStudioScreen(
                                 onUpdate { it.copy(bgCornerRadiusDp = v) }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Opacity", "${(config.bgBorderOpacity * 100).roundToInt()}%", config.bgBorderOpacity, 0.1f..1f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgBorderOpacity = v) }
                             }
@@ -341,41 +359,6 @@ fun BackgroundStudioScreen(
                         Spacer(Modifier.height(4.dp))
                         ColorPalettePicker(config.bgBorderColor) { hex ->
                             onUpdate { it.copy(bgBorderColor = hex) }
-                        }
-                    }
-
-                    4 -> {
-                        // Samsung-style solid/tinted Widget Background (behind photo & clock)
-                        SettingToggleRow(
-                            title = "Background",
-                            subtitle = "Show solid or tinted card behind widget",
-                            checked = config.widgetBgEnabled,
-                            onCheckedChange = { on -> onUpdate { it.copy(widgetBgEnabled = on) } }
-                        )
-                        if (config.widgetBgEnabled) {
-                            Spacer(Modifier.height(4.dp))
-                            LabeledSlider(
-                                label = "Opacity",
-                                valueText = "${(config.widgetBgOpacity * 100).roundToInt()}%",
-                                value = config.widgetBgOpacity,
-                                valueRange = 0f..1f
-                            ) { v ->
-                                onUpdate { it.copy(widgetBgOpacity = v) }
-                            }
-                            LabeledSlider(
-                                label = "Corner Radius",
-                                valueText = "${config.widgetBgCornerRadiusDp.roundToInt()}dp",
-                                value = config.widgetBgCornerRadiusDp,
-                                valueRange = 0f..48f
-                            ) { v ->
-                                onUpdate { it.copy(widgetBgCornerRadiusDp = v) }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text("Colours", color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.height(4.dp))
-                            ColorPalettePicker(config.widgetBgColor) { hex ->
-                                onUpdate { it.copy(widgetBgColor = hex) }
-                            }
                         }
                     }
                 }
@@ -389,19 +372,23 @@ fun BackgroundStudioScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SecondaryActionButton("Reset", onResetBackground, modifier = Modifier.height(46.dp))
+            SecondaryActionButton("Reset", onResetBackground, modifier = Modifier.height(48.dp))
             SecondaryActionButton(
                 text = "Upload",
                 onClick = {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
                 },
-                modifier = Modifier.weight(1f).height(46.dp)
+                modifier = Modifier.height(48.dp)
             )
             PrimaryActionButton(
                 text = "Save BG",
-                icon = Icons.Rounded.PhotoLibrary,
+                icon = Icons.Rounded.Image,
                 onClick = onSaveBackground,
-                modifier = Modifier.weight(1.2f).height(46.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
             )
         }
     }
@@ -416,16 +403,16 @@ private fun EdgeSideChip(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(if (active) AccentViolet else SurfaceElevated)
-            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(9.dp))
+            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label,
-            color = if (active) Color.White else TextPrimary,
+            text = label,
+            color = if (active) Color.White else TextSecondary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold
         )

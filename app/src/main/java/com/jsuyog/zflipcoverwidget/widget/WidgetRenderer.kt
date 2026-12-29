@@ -263,26 +263,9 @@ object WidgetRenderer {
         h: Float,
         scale: Float
     ) {
-        when (config.bgFrameEffect) {
-            FrameEffect.POLAROID -> canvas.drawColor(Color.parseColor("#F5F5F4"))
-            FrameEffect.FILM_STRIP -> canvas.drawColor(Color.parseColor("#111318"))
-            else -> canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
-        }
-
-        val pad = when (config.bgFrameEffect) {
-            FrameEffect.POLAROID -> 26f * scale
-            FrameEffect.FILM_STRIP -> 46f * scale
-            FrameEffect.SOFT_GLOW, FrameEffect.SHAPED_CUTOUT -> 18f * scale
-            FrameEffect.LAYERED_PHOTO -> 30f * scale
-            FrameEffect.NONE -> 0f
-        }
-        val padBottom = if (config.bgFrameEffect == FrameEffect.POLAROID) 82f * scale else pad
-        val photoRect = RectF(pad, pad, w - pad, h - padBottom)
-        val cornerPx = if (config.bgFrameEffect == FrameEffect.SHAPED_CUTOUT) {
-            88f * scale
-        } else {
-            config.bgCornerRadiusDp * scale * 1.6f
-        }
+        // Do NOT clear the canvas here — widgetBg was already drawn behind the photo!
+        val photoRect = RectF(0f, 0f, w, h)
+        val cornerPx = config.bgCornerRadiusDp * scale * 1.6f
 
         when (config.bgFrameEffect) {
             FrameEffect.FILM_STRIP -> {
@@ -446,18 +429,12 @@ object WidgetRenderer {
         }
         canvas.restoreToCount(layerSave)
 
-        // Border following the exact crop shape contour with outer BlurMaskFilter
+        // Border belongs to Widget BG card when enabled, otherwise hugs the image crop shape
         if (config.bgBorderWidthDp > 0.5f) {
             val strokePx = config.bgBorderWidthDp * scale * 1.8f
             val baseColor = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
             val inset = strokePx / 2f
-            val borderRect = RectF(
-                photoRect.left + inset,
-                photoRect.top + inset,
-                photoRect.right - inset,
-                photoRect.bottom - inset
-            )
-            val borderPath = ImageShapeHelper.buildShapePath(config.bgCropShape, borderRect, cornerPx)
+            val borderRect = RectF(inset, inset, w - inset, h - inset)
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = strokePx
@@ -467,7 +444,13 @@ object WidgetRenderer {
                     maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
                 }
             }
-            canvas.drawPath(borderPath, borderPaint)
+            if (config.widgetBgEnabled) {
+                val bgRadiusPx = config.widgetBgCornerRadiusDp * scale * 1.8f
+                canvas.drawRoundRect(borderRect, bgRadiusPx, bgRadiusPx, borderPaint)
+            } else {
+                val borderPath = ImageShapeHelper.buildShapePath(config.bgCropShape, borderRect, cornerPx)
+                canvas.drawPath(borderPath, borderPaint)
+            }
         }
     }
 
