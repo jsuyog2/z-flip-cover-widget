@@ -193,7 +193,7 @@ object StorageHelper {
         }
 
         val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            alpha = (config.bgOpacity.coerceIn(0.1f, 1f) * 255).toInt()
+            alpha = (config.bgOpacity.coerceIn(0f, 1f) * 255).toInt()
         }
         canvas.drawBitmap(source, matrix, imgPaint)
 

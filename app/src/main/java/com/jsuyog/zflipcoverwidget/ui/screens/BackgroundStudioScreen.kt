@@ -168,9 +168,12 @@ fun BackgroundStudioScreen(
                             LabeledSlider("Dimming", "${(config.bgDimming * 100).roundToInt()}%", config.bgDimming, 0f..0.75f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgDimming = v) }
                             }
-                            LabeledSlider("Opacity", "${(config.bgOpacity * 100).roundToInt()}%", config.bgOpacity, 0.2f..1f, Modifier.weight(1f)) { v ->
+                            LabeledSlider("Opacity", "${(config.bgOpacity * 100).roundToInt()}%", config.bgOpacity, 0f..1f, Modifier.weight(1f)) { v ->
                                 onUpdate { it.copy(bgOpacity = v) }
                             }
+                        }
+                        LabeledSlider("Edge Blur", "${config.bgShapeBlurDp.roundToInt()}dp", config.bgShapeBlurDp, 0f..36f) { v ->
+                            onUpdate { it.copy(bgShapeBlurDp = v) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LabeledSlider("Zoom", "${String.format("%.2f", config.bgZoom)}x", config.bgZoom, 0.6f..2.5f, Modifier.weight(1f)) { v ->

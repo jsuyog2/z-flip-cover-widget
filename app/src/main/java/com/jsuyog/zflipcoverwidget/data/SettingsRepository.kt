@@ -20,6 +20,7 @@ class SettingsRepository(private val context: Context) {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         val THEME = stringPreferencesKey("theme")
+        val APP_THEME_MODE = stringPreferencesKey("app_theme_mode")
 
         val SHOW_TIME = booleanPreferencesKey("show_time")
         val SHOW_DATE = booleanPreferencesKey("show_date")
@@ -124,6 +125,7 @@ class SettingsRepository(private val context: Context) {
             onboardingComplete = p[Keys.ONBOARDING_COMPLETE] ?: false,
             overlayEnabled = p[Keys.OVERLAY_ENABLED] ?: true,
             theme = enumOrDefault(p[Keys.THEME], CoverTheme.MINIMAL),
+            appThemeMode = enumOrDefault(p[Keys.APP_THEME_MODE], AppThemeMode.LIGHT),
 
             showTime = p[Keys.SHOW_TIME] ?: true,
             showDate = p[Keys.SHOW_DATE] ?: true,
@@ -229,6 +231,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.ONBOARDING_COMPLETE] = c.onboardingComplete
             p[Keys.OVERLAY_ENABLED] = c.overlayEnabled
             p[Keys.THEME] = c.theme.name
+            p[Keys.APP_THEME_MODE] = c.appThemeMode.name
 
             p[Keys.SHOW_TIME] = c.showTime
             p[Keys.SHOW_DATE] = c.showDate

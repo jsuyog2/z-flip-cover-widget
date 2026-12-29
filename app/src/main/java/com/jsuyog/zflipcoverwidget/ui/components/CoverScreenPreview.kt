@@ -681,7 +681,7 @@ private fun LiveStyledBackgroundImage(
                             rotationZ = config.bgRotation
                             translationX = config.bgPanX * w * 0.45f
                             translationY = config.bgPanY * h * 0.45f
-                            alpha = config.bgOpacity.coerceIn(0.1f, 1f)
+                            alpha = config.bgOpacity.coerceIn(0f, 1f)
                         }
                 )
 

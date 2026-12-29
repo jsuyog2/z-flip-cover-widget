@@ -318,7 +318,7 @@ object WidgetRenderer {
             )
         }
         val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            alpha = (config.bgOpacity.coerceIn(0.1f, 1f) * 255).toInt()
+            alpha = (config.bgOpacity.coerceIn(0f, 1f) * 255).toInt()
             if (config.bgGrayscale) {
                 val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
                 colorFilter = android.graphics.ColorMatrixColorFilter(cm)

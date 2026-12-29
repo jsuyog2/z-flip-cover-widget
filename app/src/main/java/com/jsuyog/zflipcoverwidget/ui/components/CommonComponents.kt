@@ -242,7 +242,7 @@ fun GlassCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = SurfaceCard,
         border = BorderStroke(1.dp, BorderSubtle)
     ) {
@@ -261,20 +261,21 @@ fun PrimaryActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(52.dp),
+        modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = AccentViolet,
             contentColor = Color.White,
             disabledContainerColor = SurfaceElevated,
             disabledContentColor = TextSecondary
-        )
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
     }
 }
 
@@ -286,15 +287,15 @@ fun SecondaryActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
+        modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(50),
         border = BorderStroke(1.dp, BorderSubtle),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = SurfaceElevated,
+            containerColor = SurfaceCard,
             contentColor = TextPrimary
         )
     ) {
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(text, fontWeight = FontWeight.Medium, fontSize = 14.sp)
     }
 }
 
@@ -307,38 +308,53 @@ fun LabeledSlider(
     modifier: Modifier = Modifier,
     onValueChange: (Float) -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    // Minimalist Swiss capsule slider matching uploaded screenshot (label left, value right, vertical bar thumb)
+    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f))
+        .coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(SurfaceElevated.copy(alpha = 0.55f))
+            .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+    ) {
+        // Active fill bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(44.dp)
+                .background(SurfaceElevated)
+        )
+        // Invisible Material Slider for smooth accessible drag/tap
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 4.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = TextPrimary,
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent
+            )
+        )
+        // Crisp inside labels (label left, value right)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(valueText, color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(4.dp))
-        // Thick tactile capsule slider inspired by screenshot #2
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(50))
-                .background(SurfaceElevated)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(50))
-                .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                valueRange = valueRange,
-                modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(
-                    thumbColor = AccentViolet,
-                    activeTrackColor = AccentViolet.copy(alpha = 0.85f),
-                    inactiveTrackColor = Color.Transparent
-                )
-            )
+            Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(valueText, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -371,7 +387,7 @@ fun SettingToggleRow(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = com.jsuyog.zflipcoverwidget.ui.theme.SuccessGreen,
                 checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = Color(0xFFD1D5DB),
+                uncheckedThumbColor = Color.White,
                 uncheckedTrackColor = SurfaceElevated,
                 uncheckedBorderColor = BorderSubtle
             )

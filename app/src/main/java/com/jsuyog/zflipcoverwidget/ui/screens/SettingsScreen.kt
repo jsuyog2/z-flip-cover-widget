@@ -3,6 +3,7 @@ package com.jsuyog.zflipcoverwidget.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,8 +76,42 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            GlassCard(paddingDp = 12) {
-                Text("Widget Visibility", color = AccentVioletLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            GlassCard(paddingDp = 14) {
+                Text("Appearance", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.jsuyog.zflipcoverwidget.data.AppThemeMode.entries.forEach { mode ->
+                        val active = config.appThemeMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(
+                                    if (active) com.jsuyog.zflipcoverwidget.ui.theme.TextPrimary
+                                    else com.jsuyog.zflipcoverwidget.ui.theme.SurfaceElevated
+                                )
+                                .clickable { onUpdateAndSave { it.copy(appThemeMode = mode) } }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = mode.displayName,
+                                color = if (active) com.jsuyog.zflipcoverwidget.ui.theme.SurfaceCard else TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            GlassCard(paddingDp = 14) {
+                Text("Widget Visibility", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 SettingToggleRow(
                     title = "Show Time",

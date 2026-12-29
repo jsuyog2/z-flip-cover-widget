@@ -104,10 +104,17 @@ enum class GestureAction(val displayName: String) {
     NONE("None")
 }
 
+enum class AppThemeMode(val displayName: String) {
+    LIGHT("Light"),
+    DARK("Dark"),
+    SYSTEM("System")
+}
+
 data class WidgetConfig(
     val onboardingComplete: Boolean = false,
     val overlayEnabled: Boolean = true,
     val theme: CoverTheme = CoverTheme.MINIMAL,
+    val appThemeMode: AppThemeMode = AppThemeMode.LIGHT,
 
     // Independent visibility toggles
     val showTime: Boolean = true,
