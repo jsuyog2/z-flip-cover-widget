@@ -117,15 +117,15 @@ object WidgetRenderer {
         val timeText = "$hourStr:$minStr$amPmSuffix"
         val dateText = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now)
 
-        // 2. Time Element (dedicated right-half placement on 4x2 wide banner!)
+        // 2. Time Element (honors user's Pos X/Y on BOTH 4x4 and 4x2!)
         if (config.showTime) {
-            val tx = if (isWide) w * 0.68f else cx + config.timeOffsetX * halfW
-            val ty = if (isWide) h * 0.30f else cy + config.timeOffsetY * halfH
+            val tx = cx + config.timeOffsetX * halfW
+            val ty = cy + config.timeOffsetY * halfH
             if (config.theme == CoverTheme.ANALOG) {
                 drawAnalogDial(
                     canvas = canvas,
                     cx = tx,
-                    cy = if (isWide) h * 0.46f else ty,
+                    cy = ty,
                     radius = (config.timeSizeSp * 2.1f * scale).coerceIn(h * 0.16f, h * 0.34f),
                     dialColor = applyAlpha(config.timeColor.toInt(), config.timeOpacity),
                     ringColor = applyAlpha(config.batteryColor.toInt(), config.batteryOpacity),
@@ -136,7 +136,7 @@ object WidgetRenderer {
                 val neon = config.theme == CoverTheme.NEON
                 val textColor = applyAlpha(config.timeColor.toInt(), config.timeOpacity)
                 val baseTimePx = if (isWide) {
-                    (config.timeSizeSp * scale * 2.35f).coerceIn(36f, h * 0.34f)
+                    (config.timeSizeSp * scale * 2.65f).coerceIn(32f, h * 0.36f)
                 } else {
                     (config.timeSizeSp * scale * 2.65f).coerceIn(40f, h * 0.34f)
                 }
@@ -154,7 +154,7 @@ object WidgetRenderer {
                     }
                 }
                 // Keep time comfortably inside horizontal bounds (prevents right-edge clipping of "pm"!)
-                val maxTimeW = if (isWide) w * 0.52f else w * 0.90f
+                val maxTimeW = w * 0.90f
                 val measured = paint.measureText(timeText)
                 if (measured > maxTimeW && config.theme != CoverTheme.BOLD_STACK && config.theme != CoverTheme.RETRO_FLIP) {
                     paint.textSize = baseTimePx * (maxTimeW / measured)
@@ -182,14 +182,14 @@ object WidgetRenderer {
             }
         }
 
-        // 3. Date Element
+        // 3. Date Element (honors user's Pos X/Y on BOTH 4x4 and 4x2!)
         if (config.showDate) {
-            val dx = if (isWide) w * 0.68f else cx + config.dateOffsetX * halfW
-            val dy = if (isWide) h * 0.56f else cy + config.dateOffsetY * halfH
+            val dx = cx + config.dateOffsetX * halfW
+            val dy = cy + config.dateOffsetY * halfH
             val tf = resolveTypeface(config.dateFont, config.customFontPath)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
                 color = applyAlpha(config.dateColor.toInt(), config.dateOpacity)
-                textSize = (config.dateSizeSp * scale * 2.4f).coerceIn(18f, 64f)
+                textSize = (config.dateSizeSp * scale * 2.4f).coerceIn(14f, 64f)
                 typeface = tf
                 textAlign = Paint.Align.CENTER
                 isLinearText = true
@@ -202,10 +202,10 @@ object WidgetRenderer {
             canvas.drawText(dateText, dx, dy - (fm.ascent + fm.descent) / 2f, paint)
         }
 
-        // 4. Battery Element (honors config.batteryFont, batteryGapDp & draws battery vector icon!)
+        // 4. Battery Element (honors user's Pos X/Y on BOTH 4x4 and 4x2!)
         if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
-            val bx = if (isWide) w * 0.68f else cx + config.batteryOffsetX * halfW
-            val by = if (isWide) h * 0.76f else cy + config.batteryOffsetY * halfH
+            val bx = cx + config.batteryOffsetX * halfW
+            val by = cy + config.batteryOffsetY * halfH
             val battTf = resolveTypeface(config.batteryFont, config.customFontPath)
             drawBatteryIndicator(
                 context = context,
@@ -318,14 +318,21 @@ object WidgetRenderer {
             min(dstW / srcW, dstH / srcH)
         }
         val finalScale = baseScale * config.bgZoom
+        val drawCx = photoRect.centerX() + config.bgPanX * dstW * 0.45f
+        val drawCy = photoRect.centerY() + config.bgPanY * dstH * 0.45f
+        val drawnW = srcW * finalScale
+        val drawnH = srcH * finalScale
+        val drawnRect = RectF(
+            (drawCx - drawnW / 2f).coerceAtLeast(photoRect.left),
+            (drawCy - drawnH / 2f).coerceAtLeast(photoRect.top),
+            (drawCx + drawnW / 2f).coerceAtMost(photoRect.right),
+            (drawCy + drawnH / 2f).coerceAtMost(photoRect.bottom)
+        )
         val matrix = Matrix().apply {
             postTranslate(-srcW / 2f, -srcH / 2f)
             postScale(finalScale, finalScale)
             postRotate(config.bgRotation)
-            postTranslate(
-                photoRect.centerX() + config.bgPanX * dstW * 0.45f,
-                photoRect.centerY() + config.bgPanY * dstH * 0.45f
-            )
+            postTranslate(drawCx, drawCy)
         }
         val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = (config.bgOpacity.coerceIn(0f, 1f) * 255).toInt()
@@ -341,7 +348,7 @@ object WidgetRenderer {
             val dimPaint = Paint().apply {
                 color = Color.argb((config.bgDimming.coerceIn(0f, 0.85f) * 255).toInt(), 0, 0, 0)
             }
-            canvas.drawRect(photoRect, dimPaint)
+            canvas.drawRect(drawnRect, dimPaint)
         }
 
         // Radial vignette overlay
@@ -349,19 +356,21 @@ object WidgetRenderer {
             val vigAlpha = (config.bgVignetteStrength.coerceIn(0f, 0.85f) * 255).toInt()
             val vigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = android.graphics.RadialGradient(
-                    photoRect.centerX(),
-                    photoRect.centerY(),
-                    max(dstW, dstH) * 0.62f,
+                    drawnRect.centerX(),
+                    drawnRect.centerY(),
+                    max(drawnRect.width(), drawnRect.height()) * 0.62f,
                     intArrayOf(Color.TRANSPARENT, Color.argb(vigAlpha, 0, 0, 0)),
-                    floatArrayOf(0.45f, 1f),
+                    floatArrayOf(0.42f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawRect(photoRect, vigPaint)
+            canvas.drawRect(drawnRect, vigPaint)
         }
 
-        // True Edge Feather / Merge (smooth 4-stop eased DST_IN masks for Left, Right, Top, Bottom!)
+        // True Edge Feather / Merge applied directly to the ACTUAL photo borders (drawnRect)!
         val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
+        val effW = drawnRect.width().coerceAtLeast(1f)
+        val effH = drawnRect.height().coerceAtLeast(1f)
         if (fade > 0.01f) {
             val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -383,41 +392,40 @@ object WidgetRenderer {
 
             if (config.bgFadeLeft) {
                 maskPaint.shader = LinearGradient(
-                    photoRect.left, 0f, photoRect.left + dstW * fade, 0f,
+                    drawnRect.left, 0f, drawnRect.left + effW * fade, 0f,
                     softInColors, softInPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeRight) {
                 maskPaint.shader = LinearGradient(
-                    photoRect.right - dstW * fade, 0f, photoRect.right, 0f,
+                    drawnRect.right - effW * fade, 0f, drawnRect.right, 0f,
                     softOutColors, softOutPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeTop) {
                 maskPaint.shader = LinearGradient(
-                    0f, photoRect.top, 0f, photoRect.top + dstH * fade,
+                    0f, drawnRect.top, 0f, drawnRect.top + effH * fade,
                     softInColors, softInPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
             if (config.bgFadeBottom) {
                 maskPaint.shader = LinearGradient(
-                    0f, photoRect.bottom - dstH * fade, 0f, photoRect.bottom,
+                    0f, drawnRect.bottom - effH * fade, 0f, drawnRect.bottom,
                     softOutColors, softOutPos, Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(photoRect, maskPaint)
             }
         }
-        // Shape-perimeter feathered blur mask (works for Heart, Circle, Square, Oval, Diamond, Hexagon, Star!)
+        // Shape-perimeter feathered blur mask applied directly to the ACTUAL photo bounds (drawnRect)!
         if (shapeBlurPx > 0.5f) {
-            val localRect = RectF(0f, 0f, photoRect.width(), photoRect.height())
             val maskBitmap = ImageShapeHelper.createFeatheredMaskBitmap(
                 width = photoRect.width().toInt().coerceAtLeast(1),
                 height = photoRect.height().toInt().coerceAtLeast(1),
                 shape = config.bgCropShape,
-                rect = localRect,
+                rect = drawnRect,
                 cornerRadiusPx = cornerPx,
                 blurPx = shapeBlurPx
             )

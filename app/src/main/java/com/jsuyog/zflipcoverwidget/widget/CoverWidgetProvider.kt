@@ -199,26 +199,37 @@ open class CoverWidgetProvider : AppWidgetProvider() {
         val battery = runCatching { BatteryMonitor.readCurrent(context) }
             .getOrDefault(BatteryState(100, false))
 
-        val renderW = 900
-        val renderH = if (isWide4x2) 450 else 900
-        val prefix = if (isWide4x2) "render_4x2_" else "render_4x4_"
-
-        // Render CRISP high-res ARGB_8888 PNG matching exact widget aspect ratio (4x4 or 4x2)
-        val hdBitmap = runCatching {
-            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = renderW, heightPx = renderH)
-        }.getOrNull()
-
-        val imageUri = hdBitmap?.let { saveRenderPngAndGrantUri(context, it, prefix) }
+        // Cache rendered bitmaps per orientation (4x4 vs 4x2) to avoid redundant rendering
+        val uriCache = mutableMapOf<Boolean, android.net.Uri?>()
+        val bitmapCache = mutableMapOf<Boolean, Bitmap?>()
 
         for (appWidgetId in appWidgetIds) {
             runCatching {
+                val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+                val isWide = isWide4x2 || (minW > 0 && maxH > 0 && minW.toFloat() > maxH.toFloat() * 1.35f)
+
+                val renderW = 900
+                val renderH = if (isWide) 450 else 900
+                val prefix = if (isWide) "render_4x2_" else "render_4x4_"
+
+                val hdBitmap = bitmapCache.getOrPut(isWide) {
+                    runCatching {
+                        WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = renderW, heightPx = renderH)
+                    }.getOrNull()
+                }
+                val imageUri = uriCache.getOrPut(isWide) {
+                    hdBitmap?.let { saveRenderPngAndGrantUri(context, it, prefix) }
+                }
+
                 val views = RemoteViews(context.packageName, R.layout.widget_cover)
 
                 if (imageUri != null) {
                     views.setImageViewUri(R.id.widget_bg_image, imageUri)
                 } else if (hdBitmap != null) {
                     val smallW = 420
-                    val smallH = if (isWide4x2) 210 else 420
+                    val smallH = if (isWide) 210 else 420
                     val small = Bitmap.createScaledBitmap(hdBitmap, smallW, smallH, true)
                     views.setImageViewBitmap(R.id.widget_bg_image, small)
                 }
@@ -263,7 +274,7 @@ open class CoverWidgetProvider : AppWidgetProvider() {
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }
-        hdBitmap?.recycle()
+        bitmapCache.values.forEach { it?.recycle() }
     }
 
     private fun offsetToCellIndex(offsetX: Float, offsetY: Float): Int {

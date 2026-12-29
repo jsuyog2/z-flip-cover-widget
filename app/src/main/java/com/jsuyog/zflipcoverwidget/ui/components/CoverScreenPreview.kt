@@ -333,8 +333,8 @@ fun CoverScreenPreview(
                 val timeFontWeight = resolveFontWeight(config.timeFont)
                 val neonGlow = config.theme == CoverTheme.NEON
                 val density = LocalDensity.current
-                val timePx = (config.timeSizeSp * scaleFactor * (if (isWide) 2.25f else 2.65f))
-                    .coerceIn(14f * scaleFactor, boxH * 0.34f)
+                val timePx = (config.timeSizeSp * scaleFactor * 2.65f)
+                    .coerceIn((if (isWide) 16f else 20f) * scaleFactor, boxH * (if (isWide) 0.36f else 0.34f))
                 val timeSp = with(density) { (timePx / fontScale).toSp() }
                 val shadowBlur = config.textShadowRadiusDp * scaleFactor * 1.4f
                 val shadowCol = Color(config.textShadowColor).copy(alpha = config.textShadowOpacity.coerceIn(0f, 1f))
@@ -351,8 +351,8 @@ fun CoverScreenPreview(
                     } else Shadow()
                 )
 
-                val txPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.timeOffsetX * boxW * 0.45f).roundToInt()
-                val tyPx = if (isWide) (-boxH * 0.20f).roundToInt() else (config.timeOffsetY * boxH * 0.45f).roundToInt()
+                val txPx = (config.timeOffsetX * boxW * 0.45f).roundToInt()
+                val tyPx = (config.timeOffsetY * boxH * 0.45f).roundToInt()
 
                 Box(
                     modifier = Modifier
@@ -408,8 +408,8 @@ fun CoverScreenPreview(
             // 4. Date Element (smooth drag using pointerInput(Unit)!)
             if (config.showDate) {
                 val dateFontFamily = resolveFontFamily(config.dateFont, config.customFontPath)
-                val dxPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.dateOffsetX * boxW * 0.45f).roundToInt()
-                val dyPx = if (isWide) (boxH * 0.06f).roundToInt() else (config.dateOffsetY * boxH * 0.45f).roundToInt()
+                val dxPx = (config.dateOffsetX * boxW * 0.45f).roundToInt()
+                val dyPx = (config.dateOffsetY * boxH * 0.45f).roundToInt()
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -463,8 +463,8 @@ fun CoverScreenPreview(
 
             // 5. Battery Element (ALWAYS draggable when visible & not baked into Analog dial ring!)
             if (config.showBattery && !(config.theme == CoverTheme.ANALOG && config.batteryStyle == BatteryStyle.RING)) {
-                val bxPx = if (isWide) (boxW * 0.18f).roundToInt() else (config.batteryOffsetX * boxW * 0.45f).roundToInt()
-                val byPx = if (isWide) (boxH * 0.26f).roundToInt() else (config.batteryOffsetY * boxH * 0.45f).roundToInt()
+                val bxPx = (config.batteryOffsetX * boxW * 0.45f).roundToInt()
+                val byPx = (config.batteryOffsetY * boxH * 0.45f).roundToInt()
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -649,6 +649,27 @@ private fun LiveStyledBackgroundImage(
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
 
+            val srcW = bitmap.width.toFloat().coerceAtLeast(1f)
+            val srcH = bitmap.height.toFloat().coerceAtLeast(1f)
+            val baseScale = if (config.bgFitMode == BgFitMode.FILL) {
+                maxOf(w / srcW, h / srcH)
+            } else {
+                minOf(w / srcW, h / srcH)
+            }
+            val finalScale = baseScale * config.bgZoom
+            val drawCx = w / 2f + config.bgPanX * w * 0.45f
+            val drawCy = h / 2f + config.bgPanY * h * 0.45f
+            val drawnW = srcW * finalScale
+            val drawnH = srcH * finalScale
+            val drawnRect = android.graphics.RectF(
+                (drawCx - drawnW / 2f).coerceAtLeast(0f),
+                (drawCy - drawnH / 2f).coerceAtLeast(0f),
+                (drawCx + drawnW / 2f).coerceAtMost(w),
+                (drawCy + drawnH / 2f).coerceAtMost(h)
+            )
+            val effW = drawnRect.width().coerceAtLeast(1f)
+            val effH = drawnRect.height().coerceAtLeast(1f)
+
             val grayFilter = remember(config.bgGrayscale) {
                 if (config.bgGrayscale) {
                     androidx.compose.ui.graphics.ColorFilter.colorMatrix(
@@ -679,30 +700,35 @@ private fun LiveStyledBackgroundImage(
                         }
                 )
 
-                // Live dimming scrim
+                // Live dimming scrim confined to actual photo bounds
                 if (config.bgDimming > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = config.bgDimming.coerceIn(0f, 0.85f)))
-                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            color = Color.Black.copy(alpha = config.bgDimming.coerceIn(0f, 0.85f)),
+                            topLeft = Offset(drawnRect.left, drawnRect.top),
+                            size = Size(effW, effH)
+                        )
+                    }
                 }
 
-                // Live radial vignette
+                // Live radial vignette centered on actual photo bounds
                 if (config.bgVignetteStrength > 0.01f) {
                     val vigAlpha = config.bgVignetteStrength.coerceIn(0f, 0.85f)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawRect(
                             brush = Brush.radialGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = vigAlpha)),
-                                center = Offset(size.width / 2f, size.height / 2f),
-                                radius = maxOf(size.width, size.height) * 0.62f
-                            )
+                                0.42f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = vigAlpha),
+                                center = Offset(drawnRect.centerX(), drawnRect.centerY()),
+                                radius = maxOf(effW, effH) * 0.62f
+                            ),
+                            topLeft = Offset(drawnRect.left, drawnRect.top),
+                            size = Size(effW, effH)
                         )
                     }
                 }
 
-                // Real-time Edge Feather / Merge (smooth 4-stop eased DstIn alpha mask for Left / Right / Top / Bottom)
+                // Real-time Edge Feather / Merge applied directly to the ACTUAL photo borders (drawnRect)
                 if (fade > 0.01f) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val bm = androidx.compose.ui.graphics.BlendMode.DstIn
@@ -725,8 +751,8 @@ private fun LiveStyledBackgroundImage(
                                     0.25f to softIn[1],
                                     0.62f to softIn[2],
                                     1f to softIn[3],
-                                    startX = 0f,
-                                    endX = size.width * fade
+                                    startX = drawnRect.left,
+                                    endX = drawnRect.left + effW * fade
                                 ),
                                 blendMode = bm
                             )
@@ -738,8 +764,8 @@ private fun LiveStyledBackgroundImage(
                                     0.38f to softOut[1],
                                     0.75f to softOut[2],
                                     1f to softOut[3],
-                                    startX = size.width * (1f - fade),
-                                    endX = size.width
+                                    startX = drawnRect.right - effW * fade,
+                                    endX = drawnRect.right
                                 ),
                                 blendMode = bm
                             )
@@ -751,8 +777,8 @@ private fun LiveStyledBackgroundImage(
                                     0.25f to softIn[1],
                                     0.62f to softIn[2],
                                     1f to softIn[3],
-                                    startY = 0f,
-                                    endY = size.height * fade
+                                    startY = drawnRect.top,
+                                    endY = drawnRect.top + effH * fade
                                 ),
                                 blendMode = bm
                             )
@@ -764,8 +790,8 @@ private fun LiveStyledBackgroundImage(
                                     0.38f to softOut[1],
                                     0.75f to softOut[2],
                                     1f to softOut[3],
-                                    startY = size.height * (1f - fade),
-                                    endY = size.height
+                                    startY = drawnRect.bottom - effH * fade,
+                                    endY = drawnRect.bottom
                                 ),
                                 blendMode = bm
                             )
@@ -773,7 +799,7 @@ private fun LiveStyledBackgroundImage(
                     }
                 }
 
-                // Crop Shape + Perimeter Feathered Blur Mask (matches WidgetRenderer.kt!)
+                // Crop Shape + Perimeter Feathered Blur Mask on ACTUAL photo bounds (matches WidgetRenderer.kt!)
                 val needsShapeMask = config.bgCropShape != com.jsuyog.zflipcoverwidget.data.ImageCropShape.SQUARE ||
                     config.bgShapeBlurDp > 0.5f
                 if (needsShapeMask) {
@@ -784,7 +810,7 @@ private fun LiveStyledBackgroundImage(
                             width = size.width.toInt().coerceAtLeast(1),
                             height = size.height.toInt().coerceAtLeast(1),
                             shape = config.bgCropShape,
-                            rect = android.graphics.RectF(0f, 0f, size.width, size.height),
+                            rect = drawnRect,
                             cornerRadiusPx = crPx,
                             blurPx = blurPx
                         )
