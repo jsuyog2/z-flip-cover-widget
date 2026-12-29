@@ -42,6 +42,7 @@ import com.jsuyog.zflipcoverwidget.ui.components.GlassCard
 import com.jsuyog.zflipcoverwidget.ui.components.LabeledSlider
 import com.jsuyog.zflipcoverwidget.ui.components.PrimaryActionButton
 import com.jsuyog.zflipcoverwidget.ui.components.SecondaryActionButton
+import com.jsuyog.zflipcoverwidget.ui.components.SettingToggleRow
 import com.jsuyog.zflipcoverwidget.ui.components.StudioTopBar
 import com.jsuyog.zflipcoverwidget.ui.theme.AccentViolet
 import com.jsuyog.zflipcoverwidget.ui.theme.AccentVioletLight
@@ -159,7 +160,41 @@ fun ClockStudioScreen(
             GlassCard(paddingDp = 12) {
                 when (selectedTab) {
                     0 -> {
-                        // TIME tab: Font, Size, Opacity, Pos X/Y, Line Height, Letter Gap, Padding, Color
+                        // TIME tab: 12h/24h Format, Font, Size, Opacity, Pos X/Y, Line Height, Letter Gap, Padding, Color
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(true to "24-Hour", false to "12-Hour").forEach { (is24, label) ->
+                                val active = config.use24HourFormat == is24
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) AccentViolet else SurfaceElevated)
+                                        .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(12.dp))
+                                        .clickable { onUpdate { it.copy(use24HourFormat = is24) } }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (active) Color.White else TextSecondary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                        if (!config.use24HourFormat) {
+                            SettingToggleRow(
+                                title = "Show AM / PM",
+                                checked = config.showAmPm,
+                                onCheckedChange = { on -> onUpdate { it.copy(showAmPm = on) } }
+                            )
+                        } else {
+                            Spacer(Modifier.height(6.dp))
+                        }
                         FontDropdownPicker(
                             selected = config.timeFont,
                             customFontName = config.customFontName,

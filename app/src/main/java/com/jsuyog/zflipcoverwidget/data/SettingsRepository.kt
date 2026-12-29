@@ -54,6 +54,8 @@ class SettingsRepository(private val context: Context) {
 
         val TIME_LINE_HEIGHT = floatPreferencesKey("time_line_height")
         val TIME_LETTER_SPACING = floatPreferencesKey("time_letter_spacing")
+        val USE_24H_FORMAT = booleanPreferencesKey("use_24h_format")
+        val SHOW_AM_PM = booleanPreferencesKey("show_am_pm")
         val DATE_LETTER_SPACING = floatPreferencesKey("date_letter_spacing")
         val BATTERY_GAP_DP = floatPreferencesKey("battery_gap_dp")
         val ELEMENT_PADDING_DP = floatPreferencesKey("element_padding_dp")
@@ -156,6 +158,8 @@ class SettingsRepository(private val context: Context) {
 
             timeLineHeight = p[Keys.TIME_LINE_HEIGHT] ?: 0.88f,
             timeLetterSpacing = p[Keys.TIME_LETTER_SPACING] ?: -0.02f,
+            use24HourFormat = p[Keys.USE_24H_FORMAT] ?: true,
+            showAmPm = p[Keys.SHOW_AM_PM] ?: false,
             dateLetterSpacing = p[Keys.DATE_LETTER_SPACING] ?: 0f,
             batteryGapDp = p[Keys.BATTERY_GAP_DP] ?: 4f,
             elementPaddingDp = p[Keys.ELEMENT_PADDING_DP] ?: 0f,
@@ -259,6 +263,8 @@ class SettingsRepository(private val context: Context) {
 
             p[Keys.TIME_LINE_HEIGHT] = c.timeLineHeight
             p[Keys.TIME_LETTER_SPACING] = c.timeLetterSpacing
+            p[Keys.USE_24H_FORMAT] = c.use24HourFormat
+            p[Keys.SHOW_AM_PM] = c.showAmPm
             p[Keys.DATE_LETTER_SPACING] = c.dateLetterSpacing
             p[Keys.BATTERY_GAP_DP] = c.batteryGapDp
             p[Keys.ELEMENT_PADDING_DP] = c.elementPaddingDp

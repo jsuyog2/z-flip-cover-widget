@@ -130,9 +130,17 @@ fun CoverScreenPreview(
     }
 
     val now = remember { Date() }
-    val hourStr = remember { SimpleDateFormat("HH", Locale.getDefault()).format(now) }
+    val hourStr = remember(config.use24HourFormat) {
+        val pattern = if (config.use24HourFormat) "HH" else "hh"
+        SimpleDateFormat(pattern, Locale.getDefault()).format(now)
+    }
     val minStr = remember { SimpleDateFormat("mm", Locale.getDefault()).format(now) }
-    val timeText = "$hourStr:$minStr"
+    val amPmSuffix = remember(config.use24HourFormat, config.showAmPm) {
+        if (!config.use24HourFormat && config.showAmPm) {
+            " " + SimpleDateFormat("a", Locale.getDefault()).format(now)
+        } else ""
+    }
+    val timeText = "$hourStr:$minStr$amPmSuffix"
     val dateText = remember { SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now) }
 
     // Keep latest offsets & callback inside pointerInput(Unit) so dragging NEVER cancels mid-gesture!
@@ -330,16 +338,20 @@ fun CoverScreenPreview(
                 val timeFontFamily = resolveFontFamily(config.timeFont, config.customFontPath)
                 val timeFontWeight = resolveFontWeight(config.timeFont)
                 val neonGlow = config.theme == CoverTheme.NEON
+                val density = LocalDensity.current
+                val timePx = (config.timeSizeSp * scaleFactor * 2.65f)
+                    .coerceIn(40f * scaleFactor / 1.203f, boxH * 0.34f)
+                val timeSp = with(density) { (timePx / fontScale).toSp() }
                 val timeStyle = TextStyle(
                     fontFamily = timeFontFamily,
                     fontWeight = timeFontWeight,
-                    fontSize = (config.timeSizeSp * scaleFactor * 1.15f).coerceIn(18f, 76f).sp,
+                    fontSize = timeSp,
                     color = Color(config.timeColor),
-                    letterSpacing = ((if (config.theme == CoverTheme.NEON) 0.08f else config.timeLetterSpacing) * config.timeSizeSp * scaleFactor).sp,
+                    letterSpacing = timeSp * (if (config.theme == CoverTheme.NEON) 0.08f else config.timeLetterSpacing),
                     shadow = Shadow(
                         color = if (neonGlow) Color(config.timeColor).copy(alpha = 0.85f) else Color(0x88000000),
-                        offset = if (neonGlow) Offset.Zero else Offset(0f, 3f),
-                        blurRadius = if (neonGlow) 24f else 10f
+                        offset = if (neonGlow) Offset.Zero else Offset(0f, 3f * scaleFactor),
+                        blurRadius = if (neonGlow) 20f * scaleFactor else 12f * scaleFactor
                     )
                 )
 
@@ -434,15 +446,19 @@ fun CoverScreenPreview(
                             } else Modifier
                         )
                 ) {
+                    val density = LocalDensity.current
+                    val datePx = (config.dateSizeSp * scaleFactor * 2.4f)
+                        .coerceIn(18f * scaleFactor / 1.203f, 64f * scaleFactor / 1.203f)
+                    val dateSp = with(density) { (datePx / fontScale).toSp() }
                     Text(
                         text = dateText,
                         style = TextStyle(
                             fontFamily = dateFontFamily,
-                            fontSize = (config.dateSizeSp * scaleFactor * 1.15f).coerceIn(8f, 24f).sp,
-                            letterSpacing = (config.dateLetterSpacing * config.dateSizeSp * scaleFactor).sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = dateSp,
+                            letterSpacing = dateSp * config.dateLetterSpacing,
+                            fontWeight = FontWeight.Normal,
                             color = Color(config.dateColor),
-                            shadow = Shadow(color = Color(0x88000000), offset = Offset(0f, 1f), blurRadius = 6f)
+                            shadow = Shadow(color = Color(0x96000000), offset = Offset(0f, 2f * scaleFactor), blurRadius = 8f * scaleFactor)
                         )
                     )
                 }
@@ -482,13 +498,18 @@ fun CoverScreenPreview(
                         )
                 ) {
                     val battFontFamily = resolveFontFamily(config.batteryFont, config.customFontPath)
+                    val density = LocalDensity.current
+                    val battPx = (config.batterySizeSp * scaleFactor * 2.3f)
+                        .coerceIn(16f * scaleFactor / 1.203f, 52f * scaleFactor / 1.203f)
+                    val battSp = with(density) { (battPx / fontScale).toSp() }
+                    val battGapDp = with(density) { (config.batteryGapDp * scaleFactor * 2.2f).toDp() }
                     BatteryIndicatorView(
                         battery = battery,
                         style = config.batteryStyle,
                         color = Color(config.batteryColor),
-                        fontSizeSp = (config.batterySizeSp * scaleFactor * 1.1f).coerceIn(8f, 18f),
+                        fontSize = battSp,
                         fontFamily = battFontFamily,
-                        gapDp = (config.batteryGapDp * scaleFactor * 1.4f).coerceIn(1f, 16f),
+                        gapDp = battGapDp,
                         scaleFactor = scaleFactor
                     )
                 }
@@ -922,11 +943,13 @@ private fun BatteryIndicatorView(
     battery: BatteryState,
     style: BatteryStyle,
     color: Color,
-    fontSizeSp: Float,
+    fontSize: androidx.compose.ui.unit.TextUnit,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
-    gapDp: Float,
+    gapDp: androidx.compose.ui.unit.Dp,
     scaleFactor: Float
 ) {
+    val density = LocalDensity.current
+    fun px(v: Float) = with(density) { (v * scaleFactor).toDp() }
     val label = if (battery.isCharging) "${battery.level}% ⚡" else "${battery.level}%"
     when (style) {
         BatteryStyle.ICON_PERCENT -> {
@@ -935,20 +958,20 @@ private fun BatteryIndicatorView(
                     imageVector = if (battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryFull,
                     contentDescription = null,
                     tint = color,
-                    modifier = Modifier.size((15f * scaleFactor * 1.3f).coerceIn(10f, 18f).dp)
+                    modifier = Modifier.size(px(30f))
                 )
-                Spacer(Modifier.width(gapDp.dp))
-                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(gapDp))
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSize, fontWeight = FontWeight.Normal)
             }
         }
         BatteryStyle.HORIZONTAL_BAR -> {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gapDp.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gapDp)) {
                 Box(
                     modifier = Modifier
-                        .width((66f * scaleFactor * 1.3f).coerceIn(36f, 80f).dp)
-                        .height((8f * scaleFactor * 1.3f).coerceIn(5f, 10f).dp)
+                        .width(px(90f))
+                        .height(px(11f))
                         .clip(CircleShape)
-                        .background(Color(0x55FFFFFF))
+                        .background(Color(0x5AFFFFFF))
                 ) {
                     Box(
                         modifier = Modifier
@@ -957,44 +980,44 @@ private fun BatteryIndicatorView(
                             .background(color)
                     )
                 }
-                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSize, fontWeight = FontWeight.Normal)
             }
         }
         BatteryStyle.CAPSULE -> {
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f))
-                    .border(1.dp, color.copy(alpha = 0.7f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                    .background(color.copy(alpha = 0.22f))
+                    .border(px(2f), color.copy(alpha = 0.8f), CircleShape)
+                    .padding(horizontal = px(16f), vertical = px(8f))
             ) {
-                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSize, fontWeight = FontWeight.Normal)
             }
         }
         BatteryStyle.SEGMENTED -> {
             val activeCells = (battery.level / 20).coerceIn(1, 5)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(px(4f))) {
                 for (i in 1..5) {
                     Box(
                         modifier = Modifier
-                            .size(width = (8f * scaleFactor * 1.3f).coerceIn(5f, 10f).dp, height = (10f * scaleFactor * 1.3f).coerceIn(6f, 12f).dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (i <= activeCells) color else Color(0x40FFFFFF))
+                            .size(width = px(14f), height = px(18f))
+                            .clip(RoundedCornerShape(px(3f)))
+                            .background(if (i <= activeCells) color else Color(0x50FFFFFF))
                     )
                 }
-                Spacer(Modifier.width(gapDp.dp))
-                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(gapDp))
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSize, fontWeight = FontWeight.Normal)
             }
         }
         BatteryStyle.CHIP, BatteryStyle.RING -> {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(px(12f)))
                     .background(Color(0x550F172A))
-                    .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .border(px(1.5f), color.copy(alpha = 0.45f), RoundedCornerShape(px(12f)))
+                    .padding(horizontal = px(14f), vertical = px(7f))
             ) {
-                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = color, fontFamily = fontFamily, fontSize = fontSize, fontWeight = FontWeight.Normal)
             }
         }
     }

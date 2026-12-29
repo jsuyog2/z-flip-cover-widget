@@ -91,6 +91,21 @@ object Routes {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
+            val appWidgetId = intent.getIntExtra(
+                android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,
+                android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
+            )
+            if (appWidgetId != android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
+                setResult(
+                    RESULT_OK,
+                    android.content.Intent().putExtra(
+                        android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,
+                        appWidgetId
+                    )
+                )
+            }
+        }
         com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.restoreTimeoutIfNeeded(this)
         enableEdgeToEdge()
         setContent {

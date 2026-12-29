@@ -121,6 +121,8 @@ data class WidgetConfig(
     val timeColor: Long = 0xFFFFFFFFL,
     val timeOffsetX: Float = 0f,
     val timeOffsetY: Float = -0.10f,
+    val use24HourFormat: Boolean = true,
+    val showAmPm: Boolean = false,
 
     // Date typography & position
     val dateFont: ClockFontOption = ClockFontOption.SYSTEM,

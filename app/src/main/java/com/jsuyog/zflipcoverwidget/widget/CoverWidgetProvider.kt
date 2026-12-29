@@ -206,10 +206,15 @@ class CoverWidgetProvider : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_cover)
 
                 if (imageUri != null) {
-                    views.setImageViewUri(R.id.widget_bg_image, imageUri)
+                    views.setImageViewUri(R.id.widget_bg_image_a, imageUri)
+                    views.setImageViewUri(R.id.widget_bg_image_b, imageUri)
                 } else if (hdBitmap != null) {
                     val small = Bitmap.createScaledBitmap(hdBitmap, 420, 420, true)
-                    views.setImageViewBitmap(R.id.widget_bg_image, small)
+                    views.setImageViewBitmap(R.id.widget_bg_image_a, small)
+                    views.setImageViewBitmap(R.id.widget_bg_image_b, small)
+                }
+                if (config.openingAnimation != com.jsuyog.zflipcoverwidget.data.OpeningAnimation.NONE) {
+                    views.showNext(R.id.widget_flipper)
                 }
 
                 // Wire 3x3 invisible hit-zone grid

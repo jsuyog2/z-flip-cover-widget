@@ -93,9 +93,13 @@ object WidgetRenderer {
         val halfH = h * 0.45f
 
         val now = Date()
-        val hourStr = SimpleDateFormat("HH", Locale.getDefault()).format(now)
+        val hourPattern = if (config.use24HourFormat) "HH" else "hh"
+        val hourStr = SimpleDateFormat(hourPattern, Locale.getDefault()).format(now)
         val minStr = SimpleDateFormat("mm", Locale.getDefault()).format(now)
-        val timeText = "$hourStr:$minStr"
+        val amPmSuffix = if (!config.use24HourFormat && config.showAmPm) {
+            " " + SimpleDateFormat("a", Locale.getDefault()).format(now)
+        } else ""
+        val timeText = "$hourStr:$minStr$amPmSuffix"
         val dateText = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now)
 
         // 2. Time Element

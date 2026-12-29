@@ -13,4 +13,6 @@
     android:initialLayout="@layout/widget_cover"
     android:previewImage="@drawable/widget_preview_bg"
     android:description="@string/widget_description"
+    android:configure="com.jsuyog.zflipcoverwidget.MainActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen|keyguard" />
