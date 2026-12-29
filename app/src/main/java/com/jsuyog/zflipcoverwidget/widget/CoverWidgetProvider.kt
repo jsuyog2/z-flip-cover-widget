@@ -31,7 +31,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Calendar
 
-class CoverWidgetProvider : AppWidgetProvider() {
+open class CoverWidgetProvider : AppWidgetProvider() {
+
+    open val isWide4x2: Boolean = false
 
     override fun onUpdate(
         context: Context,
@@ -59,14 +61,17 @@ class CoverWidgetProvider : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        cancelMinuteTick(context)
+        cancelMinuteTickIfNoWidgets(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val appCtx = context.applicationContext
         when (intent.action) {
-            ACTION_REFRESH_WIDGET, ACTION_MINUTE_TICK -> {
+            ACTION_REFRESH_WIDGET,
+            ACTION_MINUTE_TICK,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
                 updateAllWidgets(appCtx)
                 scheduleNextMinuteTick(appCtx)
             }
@@ -194,27 +199,28 @@ class CoverWidgetProvider : AppWidgetProvider() {
         val battery = runCatching { BatteryMonitor.readCurrent(context) }
             .getOrDefault(BatteryState(100, false))
 
-        // Render CRISP high-res 900x900 ARGB_8888 1:1 PNG served via FileProvider
+        val renderW = 900
+        val renderH = if (isWide4x2) 450 else 900
+        val prefix = if (isWide4x2) "render_4x2_" else "render_4x4_"
+
+        // Render CRISP high-res ARGB_8888 PNG matching exact widget aspect ratio (4x4 or 4x2)
         val hdBitmap = runCatching {
-            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = 900, heightPx = 900)
+            WidgetRenderer.renderWidgetBitmap(context, config, battery, widthPx = renderW, heightPx = renderH)
         }.getOrNull()
 
-        val imageUri = hdBitmap?.let { saveRenderPngAndGrantUri(context, it) }
+        val imageUri = hdBitmap?.let { saveRenderPngAndGrantUri(context, it, prefix) }
 
         for (appWidgetId in appWidgetIds) {
             runCatching {
                 val views = RemoteViews(context.packageName, R.layout.widget_cover)
 
                 if (imageUri != null) {
-                    views.setImageViewUri(R.id.widget_bg_image_a, imageUri)
-                    views.setImageViewUri(R.id.widget_bg_image_b, imageUri)
+                    views.setImageViewUri(R.id.widget_bg_image, imageUri)
                 } else if (hdBitmap != null) {
-                    val small = Bitmap.createScaledBitmap(hdBitmap, 420, 420, true)
-                    views.setImageViewBitmap(R.id.widget_bg_image_a, small)
-                    views.setImageViewBitmap(R.id.widget_bg_image_b, small)
-                }
-                if (config.openingAnimation != com.jsuyog.zflipcoverwidget.data.OpeningAnimation.NONE) {
-                    views.showNext(R.id.widget_flipper)
+                    val smallW = 420
+                    val smallH = if (isWide4x2) 210 else 420
+                    val small = Bitmap.createScaledBitmap(hdBitmap, smallW, smallH, true)
+                    views.setImageViewBitmap(R.id.widget_bg_image, small)
                 }
 
                 // Wire 3x3 invisible hit-zone grid
@@ -274,12 +280,12 @@ class CoverWidgetProvider : AppWidgetProvider() {
         return row * 3 + col
     }
 
-    private fun saveRenderPngAndGrantUri(context: Context, bitmap: Bitmap): android.net.Uri? {
+    private fun saveRenderPngAndGrantUri(context: Context, bitmap: Bitmap, prefix: String = "render_4x4_"): android.net.Uri? {
         return runCatching {
             // Use timestamped filename so launcher ImageView always refreshes cache!
             val dir = File(context.cacheDir, "widgets").apply { mkdirs() }
-            dir.listFiles()?.forEach { old -> if (old.name.startsWith("render_")) old.delete() }
-            val outFile = File(dir, "render_${System.currentTimeMillis()}.png")
+            dir.listFiles()?.forEach { old -> if (old.name.startsWith(prefix)) old.delete() }
+            val outFile = File(dir, "${prefix}${System.currentTimeMillis()}.png")
             FileOutputStream(outFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
@@ -342,22 +348,29 @@ class CoverWidgetProvider : AppWidgetProvider() {
         fun updateAllWidgets(context: Context) {
             runCatching {
                 val mgr = AppWidgetManager.getInstance(context)
-                val ids = mgr.getAppWidgetIds(ComponentName(context, CoverWidgetProvider::class.java))
-                if (ids.isNotEmpty()) {
-                    val intent = Intent(context, CoverWidgetProvider::class.java).apply {
-                        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                val providers = listOf(CoverWidgetProvider::class.java, CoverWidget4x2Provider::class.java)
+                for (cls in providers) {
+                    val ids = mgr.getAppWidgetIds(ComponentName(context, cls))
+                    if (ids.isNotEmpty()) {
+                        val intent = Intent(context, cls).apply {
+                            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                        }
+                        context.sendBroadcast(intent)
                     }
-                    context.sendBroadcast(intent)
                 }
             }
         }
 
+        private fun hasAnyActiveWidgets(context: Context): Boolean {
+            val mgr = AppWidgetManager.getInstance(context)
+            return mgr.getAppWidgetIds(ComponentName(context, CoverWidgetProvider::class.java)).isNotEmpty() ||
+                mgr.getAppWidgetIds(ComponentName(context, CoverWidget4x2Provider::class.java)).isNotEmpty()
+        }
+
         private fun scheduleNextMinuteTick(context: Context) {
             runCatching {
-                val mgr = AppWidgetManager.getInstance(context)
-                val ids = mgr.getAppWidgetIds(ComponentName(context, CoverWidgetProvider::class.java))
-                if (ids.isEmpty()) return
+                if (!hasAnyActiveWidgets(context)) return
 
                 val am = context.getSystemService(AlarmManager::class.java) ?: return
                 val intent = Intent(context, CoverWidgetProvider::class.java).apply {
@@ -369,15 +382,21 @@ class CoverWidgetProvider : AppWidgetProvider() {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                val cal = Calendar.getInstance()
-                val secondsUntilNextMin = 60 - cal.get(Calendar.SECOND)
-                val triggerAt = SystemClock.elapsedRealtime() + (secondsUntilNextMin * 1000L) + 150L
-                am.set(AlarmManager.ELAPSED_REALTIME, triggerAt, pi)
+                val now = System.currentTimeMillis()
+                val nextMinuteWallMs = now + (60_000L - (now % 60_000L)) + 50L
+                val canExact = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+                    am.canScheduleExactAlarms()
+                if (canExact) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC, nextMinuteWallMs, pi)
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC, nextMinuteWallMs, pi)
+                }
             }
         }
 
-        private fun cancelMinuteTick(context: Context) {
+        private fun cancelMinuteTickIfNoWidgets(context: Context) {
             runCatching {
+                if (hasAnyActiveWidgets(context)) return
                 val am = context.getSystemService(AlarmManager::class.java) ?: return
                 val intent = Intent(context, CoverWidgetProvider::class.java).apply {
                     action = ACTION_MINUTE_TICK

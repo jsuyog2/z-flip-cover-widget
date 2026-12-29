@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Z Flip Cover Widget</string>
-    <string name="widget_name">Z Flip Cover Widget</string>
-    <string name="widget_description">Full-screen cover widget with custom clock, date, battery, photo background, and quick shortcuts for Galaxy Z Flip.</string>
+    <string name="widget_name">Z Flip Cover (4×4)</string>
+    <string name="widget_name_4x2">Z Flip Cover (4×2)</string>
+    <string name="widget_description">Full-screen 4×4 cover widget with custom clock, date, battery, photo background, and quick shortcuts.</string>
+    <string name="widget_description_4x2">Wide 4×2 banner widget with custom clock, date, battery, photo background, and quick shortcuts.</string>
     <string name="accessibility_service_label">Z Flip Cover Widget Overlay</string>
     <string name="accessibility_service_description">Displays your customized clock, date, battery, and swipeable floating shortcut buttons on the Galaxy Z Flip cover screen, and enables double-tap or triple-tap to lock the screen. This service does NOT read screen content or collect personal data.</string>
 </resources>

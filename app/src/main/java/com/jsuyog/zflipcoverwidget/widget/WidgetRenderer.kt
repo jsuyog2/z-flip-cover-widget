@@ -53,7 +53,7 @@ object WidgetRenderer {
     ): Bitmap {
         val w = widthPx.coerceIn(360, 1080)
         val h = heightPx.coerceIn(340, 1040)
-        val scale = w / 748f
+        val scale = min(w, h) / 748f
 
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

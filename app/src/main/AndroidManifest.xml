@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Refresh cover widget after reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Exact on-the-minute widget clock refresh (optional on Android 12+) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Optional: temporarily lower screen timeout for fingerprint-safe double-tap lock (UPI-safe) -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
@@ -68,10 +70,39 @@
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_1" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_2" />
                 <action android:name="com.jsuyog.zflipcoverwidget.ACTION_OPEN_ALARMS" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cover_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_cover_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.sdk.subscreen.widget"
+                android:value="true" />
+        </receiver>
+
+        <!-- Dedicated 4x2 wide banner widget -->
+        <receiver
+            android:name=".widget.CoverWidget4x2Provider"
+            android:exported="true"
+            android:label="@string/widget_name_4x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_REFRESH_WIDGET" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_MINUTE_TICK" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_BG_TAP" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_CLOCK_TAP" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_1" />
+                <action android:name="com.jsuyog.zflipcoverwidget.ACTION_WIDGET_SHORTCUT_2" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/cover_widget_4x2_info" />
             <meta-data
                 android:name="com.samsung.android.appwidget.provider"
                 android:resource="@xml/samsung_cover_widget_info" />
