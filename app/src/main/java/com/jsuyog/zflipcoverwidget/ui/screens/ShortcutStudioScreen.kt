@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jsuyog.zflipcoverwidget.data.BatteryState
+import com.jsuyog.zflipcoverwidget.data.GestureAction
 import com.jsuyog.zflipcoverwidget.data.InstalledAppInfo
 import com.jsuyog.zflipcoverwidget.data.ShortcutIconType
 import com.jsuyog.zflipcoverwidget.data.ShortcutTriggerMode
@@ -162,8 +163,30 @@ fun ShortcutStudioScreen(
                             onCheckedChange = { on -> onUpdate { it.copy(button1Enabled = on) } }
                         )
                         if (config.button1Enabled) {
-                            AppPickerRow("Primary App", config.button1Label) { pickingForSlot = 1 }
+                            ActionTypeRow(
+                                selected = config.button1Action,
+                                onSelect = { action ->
+                                    onUpdate {
+                                        val nextIcon = when (action) {
+                                            GestureAction.CAMERA -> ShortcutIconType.CAMERA
+                                            GestureAction.FLASHLIGHT -> ShortcutIconType.FLASHLIGHT
+                                            GestureAction.ALARM -> ShortcutIconType.CALENDAR
+                                            else -> it.button1Icon
+                                        }
+                                        val nextLabel = if (action == GestureAction.OPEN_APP) {
+                                            it.button1Label
+                                        } else {
+                                            action.displayName
+                                        }
+                                        it.copy(button1Action = action, button1Label = nextLabel, button1Icon = nextIcon)
+                                    }
+                                }
+                            )
                             Spacer(Modifier.height(8.dp))
+                            if (config.button1Action == GestureAction.OPEN_APP) {
+                                AppPickerRow("Primary App", config.button1Label) { pickingForSlot = 1 }
+                                Spacer(Modifier.height(8.dp))
+                            }
                             IconTypeRow(config.button1Icon) { icon -> onUpdate { it.copy(button1Icon = icon) } }
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -192,8 +215,30 @@ fun ShortcutStudioScreen(
                             onCheckedChange = { on -> onUpdate { it.copy(button2Enabled = on) } }
                         )
                         if (config.button2Enabled) {
-                            AppPickerRow("Secondary App", config.button2Label) { pickingForSlot = 2 }
+                            ActionTypeRow(
+                                selected = config.button2Action,
+                                onSelect = { action ->
+                                    onUpdate {
+                                        val nextIcon = when (action) {
+                                            GestureAction.CAMERA -> ShortcutIconType.CAMERA
+                                            GestureAction.FLASHLIGHT -> ShortcutIconType.FLASHLIGHT
+                                            GestureAction.ALARM -> ShortcutIconType.CALENDAR
+                                            else -> it.button2Icon
+                                        }
+                                        val nextLabel = if (action == GestureAction.OPEN_APP) {
+                                            it.button2Label
+                                        } else {
+                                            action.displayName
+                                        }
+                                        it.copy(button2Action = action, button2Label = nextLabel, button2Icon = nextIcon)
+                                    }
+                                }
+                            )
                             Spacer(Modifier.height(8.dp))
+                            if (config.button2Action == GestureAction.OPEN_APP) {
+                                AppPickerRow("Secondary App", config.button2Label) { pickingForSlot = 2 }
+                                Spacer(Modifier.height(8.dp))
+                            }
                             IconTypeRow(config.button2Icon) { icon -> onUpdate { it.copy(button2Icon = icon) } }
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -326,6 +371,52 @@ fun ShortcutStudioScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ActionTypeRow(selected: GestureAction, onSelect: (GestureAction) -> Unit) {
+    val actions = listOf(
+        GestureAction.OPEN_APP,
+        GestureAction.CAMERA,
+        GestureAction.FLASHLIGHT,
+        GestureAction.ALARM,
+        GestureAction.LOCK_SCREEN,
+        GestureAction.NONE
+    )
+    Column {
+        Text("Button Action", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        actions.chunked(3).forEach { rowItems ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rowItems.forEach { action ->
+                    val active = action == selected
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (active) AccentViolet else SurfaceElevated)
+                            .border(1.dp, if (active) AccentViolet else BorderSubtle, RoundedCornerShape(10.dp))
+                            .clickable { onSelect(action) }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = action.displayName,
+                            color = if (active) Color.White else TextPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

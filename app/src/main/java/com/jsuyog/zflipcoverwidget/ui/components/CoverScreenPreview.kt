@@ -639,7 +639,7 @@ private fun LiveStyledBackgroundImage(
         val borderWidthDp = (config.bgBorderWidthDp * scaleFactor).dp
 
         // Actual photo with instant zoom / rotate / pan / opacity / dimming / grayscale / vignette / edge fade!
-        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
+        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 1f)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -799,7 +799,7 @@ private fun LiveStyledBackgroundImage(
                     }
                 }
 
-                // Crop Shape + Perimeter Feathered Blur Mask on ACTUAL photo bounds (matches WidgetRenderer.kt!)
+                // Crop Shape + Directional Soft Edge Blur Mask on ACTUAL photo bounds (matches WidgetRenderer.kt!)
                 val needsShapeMask = config.bgCropShape != com.jsuyog.zflipcoverwidget.data.ImageCropShape.SQUARE ||
                     config.bgShapeBlurDp > 0.5f
                 if (needsShapeMask) {
@@ -812,7 +812,11 @@ private fun LiveStyledBackgroundImage(
                             shape = config.bgCropShape,
                             rect = drawnRect,
                             cornerRadiusPx = crPx,
-                            blurPx = blurPx
+                            blurPx = blurPx,
+                            blurLeft = config.bgBlurLeft,
+                            blurRight = config.bgBlurRight,
+                            blurTop = config.bgBlurTop,
+                            blurBottom = config.bgBlurBottom
                         )
                         val maskPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -834,8 +838,11 @@ private fun LiveStyledBackgroundImage(
             )
         }
 
-        // Border following the exact crop shape contour with outer BlurMaskFilter
-        if (config.bgBorderWidthDp > 0.5f) {
+        // Border belongs to Widget BG card when enabled; otherwise only show on image when NOT blurred/feathered
+        val isImageBlurredOrFeathered = (config.bgShapeBlurDp > 0.5f && (config.bgBlurLeft || config.bgBlurRight || config.bgBlurTop || config.bgBlurBottom)) ||
+            (fade > 0.01f && (config.bgFadeLeft || config.bgFadeRight || config.bgFadeTop || config.bgFadeBottom))
+        val shouldDrawBorder = config.bgBorderWidthDp > 0.5f && (config.widgetBgEnabled || !isImageBlurredOrFeathered)
+        if (shouldDrawBorder) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -860,12 +867,17 @@ private fun LiveStyledBackgroundImage(
                     }
                 }
                 val rect = android.graphics.RectF(inset, inset, size.width - inset, size.height - inset)
-                val shapePath = com.jsuyog.zflipcoverwidget.widget.ImageShapeHelper.buildShapePath(
-                    config.bgCropShape,
-                    rect,
-                    crPx
-                )
-                drawContext.canvas.nativeCanvas.drawPath(shapePath, paint)
+                if (config.widgetBgEnabled) {
+                    val bgRadiusPx = config.widgetBgCornerRadiusDp * scaleFactor * 1.8f
+                    drawContext.canvas.nativeCanvas.drawRoundRect(rect, bgRadiusPx, bgRadiusPx, paint)
+                } else {
+                    val shapePath = com.jsuyog.zflipcoverwidget.widget.ImageShapeHelper.buildShapePath(
+                        config.bgCropShape,
+                        rect,
+                        crPx
+                    )
+                    drawContext.canvas.nativeCanvas.drawPath(shapePath, paint)
+                }
             }
         }
     }

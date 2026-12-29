@@ -110,16 +110,21 @@ open class CoverWidgetProvider : AppWidgetProvider() {
                 return
             }
         }
+        val action = if (slot == 1) config.button1Action else config.button2Action
         val pkg = if (slot == 1) config.button1Package else config.button2Package
         val icon = if (slot == 1) config.button1Icon else config.button2Icon
-        if (pkg.isNotBlank()) {
-            CoverActionExecutor.launchApp(context, pkg)
-        } else if (icon == ShortcutIconType.CAMERA) {
-            CoverActionExecutor.openCamera(context)
-        } else if (icon == ShortcutIconType.FLASHLIGHT) {
-            CoverActionExecutor.toggleFlashlight(context)
+        if (action == GestureAction.OPEN_APP) {
+            if (pkg.isNotBlank()) {
+                CoverActionExecutor.launchApp(context, pkg)
+            } else if (icon == ShortcutIconType.CAMERA) {
+                CoverActionExecutor.openCamera(context)
+            } else if (icon == ShortcutIconType.FLASHLIGHT) {
+                CoverActionExecutor.toggleFlashlight(context)
+            } else {
+                CoverActionExecutor.openCamera(context)
+            }
         } else {
-            CoverActionExecutor.openCamera(context)
+            executeWidgetAction(context, action, pkg)
         }
     }
 

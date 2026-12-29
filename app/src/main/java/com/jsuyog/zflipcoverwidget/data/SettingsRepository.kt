@@ -85,6 +85,10 @@ class SettingsRepository(private val context: Context) {
         val BG_GRAYSCALE = booleanPreferencesKey("bg_grayscale")
         val BG_CROP_SHAPE = stringPreferencesKey("bg_crop_shape")
         val BG_SHAPE_BLUR = floatPreferencesKey("bg_shape_blur")
+        val BG_BLUR_LEFT = booleanPreferencesKey("bg_blur_left")
+        val BG_BLUR_RIGHT = booleanPreferencesKey("bg_blur_right")
+        val BG_BLUR_TOP = booleanPreferencesKey("bg_blur_top")
+        val BG_BLUR_BOTTOM = booleanPreferencesKey("bg_blur_bottom")
         val WIDGET_BG_ENABLED = booleanPreferencesKey("widget_bg_enabled")
         val WIDGET_BG_COLOR = longPreferencesKey("widget_bg_color")
         val WIDGET_BG_OPACITY = floatPreferencesKey("widget_bg_opacity")
@@ -95,6 +99,7 @@ class SettingsRepository(private val context: Context) {
         val BG_VERSION = longPreferencesKey("bg_version")
 
         val BTN1_ENABLED = booleanPreferencesKey("btn1_enabled")
+        val BTN1_ACTION = stringPreferencesKey("btn1_action")
         val BTN1_PKG = stringPreferencesKey("btn1_pkg")
         val BTN1_LABEL = stringPreferencesKey("btn1_label")
         val BTN1_ICON = stringPreferencesKey("btn1_icon")
@@ -105,6 +110,7 @@ class SettingsRepository(private val context: Context) {
         val BTN1_Y = floatPreferencesKey("btn1_y")
 
         val BTN2_ENABLED = booleanPreferencesKey("btn2_enabled")
+        val BTN2_ACTION = stringPreferencesKey("btn2_action")
         val BTN2_PKG = stringPreferencesKey("btn2_pkg")
         val BTN2_LABEL = stringPreferencesKey("btn2_label")
         val BTN2_ICON = stringPreferencesKey("btn2_icon")
@@ -197,6 +203,10 @@ class SettingsRepository(private val context: Context) {
             bgGrayscale = p[Keys.BG_GRAYSCALE] ?: false,
             bgCropShape = enumOrDefault(p[Keys.BG_CROP_SHAPE], ImageCropShape.SQUARE),
             bgShapeBlurDp = p[Keys.BG_SHAPE_BLUR] ?: 0f,
+            bgBlurLeft = p[Keys.BG_BLUR_LEFT] ?: true,
+            bgBlurRight = p[Keys.BG_BLUR_RIGHT] ?: true,
+            bgBlurTop = p[Keys.BG_BLUR_TOP] ?: true,
+            bgBlurBottom = p[Keys.BG_BLUR_BOTTOM] ?: true,
             widgetBgEnabled = p[Keys.WIDGET_BG_ENABLED] ?: false,
             widgetBgColor = p[Keys.WIDGET_BG_COLOR] ?: 0xFF0E1014L,
             widgetBgOpacity = p[Keys.WIDGET_BG_OPACITY] ?: 0.72f,
@@ -207,6 +217,7 @@ class SettingsRepository(private val context: Context) {
             bgVersion = p[Keys.BG_VERSION] ?: 0L,
 
             button1Enabled = p[Keys.BTN1_ENABLED] ?: true,
+            button1Action = enumOrDefault(p[Keys.BTN1_ACTION], GestureAction.OPEN_APP),
             button1Package = p[Keys.BTN1_PKG] ?: "",
             button1Label = p[Keys.BTN1_LABEL] ?: "Camera",
             button1Icon = enumOrDefault(p[Keys.BTN1_ICON], ShortcutIconType.CAMERA),
@@ -217,6 +228,7 @@ class SettingsRepository(private val context: Context) {
             button1OffsetY = p[Keys.BTN1_Y] ?: 0.72f,
 
             button2Enabled = p[Keys.BTN2_ENABLED] ?: true,
+            button2Action = enumOrDefault(p[Keys.BTN2_ACTION], GestureAction.OPEN_APP),
             button2Package = p[Keys.BTN2_PKG] ?: "",
             button2Label = p[Keys.BTN2_LABEL] ?: "Music",
             button2Icon = enumOrDefault(p[Keys.BTN2_ICON], ShortcutIconType.MUSIC),
@@ -310,6 +322,10 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_GRAYSCALE] = c.bgGrayscale
             p[Keys.BG_CROP_SHAPE] = c.bgCropShape.name
             p[Keys.BG_SHAPE_BLUR] = c.bgShapeBlurDp
+            p[Keys.BG_BLUR_LEFT] = c.bgBlurLeft
+            p[Keys.BG_BLUR_RIGHT] = c.bgBlurRight
+            p[Keys.BG_BLUR_TOP] = c.bgBlurTop
+            p[Keys.BG_BLUR_BOTTOM] = c.bgBlurBottom
             p[Keys.WIDGET_BG_ENABLED] = c.widgetBgEnabled
             p[Keys.WIDGET_BG_COLOR] = c.widgetBgColor
             p[Keys.WIDGET_BG_OPACITY] = c.widgetBgOpacity
@@ -320,6 +336,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BG_VERSION] = c.bgVersion
 
             p[Keys.BTN1_ENABLED] = c.button1Enabled
+            p[Keys.BTN1_ACTION] = c.button1Action.name
             p[Keys.BTN1_PKG] = c.button1Package
             p[Keys.BTN1_LABEL] = c.button1Label
             p[Keys.BTN1_ICON] = c.button1Icon.name
@@ -330,6 +347,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.BTN1_Y] = c.button1OffsetY
 
             p[Keys.BTN2_ENABLED] = c.button2Enabled
+            p[Keys.BTN2_ACTION] = c.button2Action.name
             p[Keys.BTN2_PKG] = c.button2Package
             p[Keys.BTN2_LABEL] = c.button2Label
             p[Keys.BTN2_ICON] = c.button2Icon.name

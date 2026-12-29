@@ -368,7 +368,7 @@ object WidgetRenderer {
         }
 
         // True Edge Feather / Merge applied directly to the ACTUAL photo borders (drawnRect)!
-        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 0.48f)
+        val fade = config.bgEdgeFadeStrength.coerceIn(0f, 1f)
         val effW = drawnRect.width().coerceAtLeast(1f)
         val effH = drawnRect.height().coerceAtLeast(1f)
         if (fade > 0.01f) {
@@ -427,7 +427,11 @@ object WidgetRenderer {
                 shape = config.bgCropShape,
                 rect = drawnRect,
                 cornerRadiusPx = cornerPx,
-                blurPx = shapeBlurPx
+                blurPx = shapeBlurPx,
+                blurLeft = config.bgBlurLeft,
+                blurRight = config.bgBlurRight,
+                blurTop = config.bgBlurTop,
+                blurBottom = config.bgBlurBottom
             )
             val shapeMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -437,8 +441,11 @@ object WidgetRenderer {
         }
         canvas.restoreToCount(layerSave)
 
-        // Border belongs to Widget BG card when enabled, otherwise hugs the image crop shape
-        if (config.bgBorderWidthDp > 0.5f) {
+        // Border belongs to Widget BG card when enabled; otherwise only show on image when NOT blurred/feathered
+        val isImageBlurredOrFeathered = (shapeBlurPx > 0.5f && (config.bgBlurLeft || config.bgBlurRight || config.bgBlurTop || config.bgBlurBottom)) ||
+            (fade > 0.01f && (config.bgFadeLeft || config.bgFadeRight || config.bgFadeTop || config.bgFadeBottom))
+        val shouldDrawBorder = config.bgBorderWidthDp > 0.5f && (config.widgetBgEnabled || !isImageBlurredOrFeathered)
+        if (shouldDrawBorder) {
             val strokePx = config.bgBorderWidthDp * scale * 1.8f
             val baseColor = applyAlpha(config.bgBorderColor.toInt(), config.bgBorderOpacity)
             val inset = strokePx / 2f

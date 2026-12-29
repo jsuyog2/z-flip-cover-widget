@@ -91,12 +91,24 @@ fun CoverPreviewScreen(
                 },
                 onShortcutLaunch = { slot ->
                     val name = if (slot == 1) config.button1Label else config.button2Label
+                    val action = if (slot == 1) config.button1Action else config.button2Action
                     val pkg = if (slot == 1) config.button1Package else config.button2Package
-                    lastEvent = "Dragged $name past threshold → Launching!"
-                    if (pkg.isNotBlank()) {
-                        CoverActionExecutor.launchApp(context, pkg)
-                    } else if (slot == 1) {
-                        CoverActionExecutor.openCamera(context)
+                    lastEvent = "Triggered $name → ${action.displayName}"
+                    if (action == com.jsuyog.zflipcoverwidget.data.GestureAction.OPEN_APP) {
+                        if (pkg.isNotBlank()) {
+                            CoverActionExecutor.launchApp(context, pkg)
+                        } else if (slot == 1) {
+                            CoverActionExecutor.openCamera(context)
+                        }
+                    } else {
+                        CoverActionExecutor.executeAction(
+                            context = context,
+                            action = action,
+                            targetPackage = pkg,
+                            onLockScreen = {
+                                com.jsuyog.zflipcoverwidget.service.FingerprintSafeLockActivity.requestLockScreen(context)
+                            }
+                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

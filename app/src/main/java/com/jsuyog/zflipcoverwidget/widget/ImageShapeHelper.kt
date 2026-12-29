@@ -97,9 +97,9 @@ object ImageShapeHelper {
 
     /**
      * Generates a transparent ARGB_8888 alpha mask Bitmap of the shape with a
-     * smooth blurred edge around its ENTIRE perimeter (like the example screenshot).
-     * Because the shape is inset by ~blurPx, the fade reaches 0 alpha cleanly inside
-     * the canvas — never producing a hard cut or black box!
+     * smooth blurred edge around its selected sides (Left / Right / Top / Bottom).
+     * Selected sides are inset by ~blurPx so the fade reaches 0 alpha cleanly inside
+     * the photo bounds without hard cuts or black boxes; unselected sides stay crisp.
      */
     fun createFeatheredMaskBitmap(
         width: Int,
@@ -107,30 +107,107 @@ object ImageShapeHelper {
         shape: ImageCropShape,
         rect: RectF,
         cornerRadiusPx: Float,
-        blurPx: Float
+        blurPx: Float,
+        blurLeft: Boolean = true,
+        blurRight: Boolean = true,
+        blurTop: Boolean = true,
+        blurBottom: Boolean = true
     ): Bitmap {
-        val mask = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(mask)
-        val safeBlur = blurPx.coerceIn(0f, min(rect.width(), rect.height()) * 0.22f)
-        val insetRect = if (safeBlur > 1f) {
-            RectF(
+        val anyBlurSide = blurLeft || blurRight || blurTop || blurBottom
+        val allBlurSides = blurLeft && blurRight && blurTop && blurBottom
+        val safeBlur = if (anyBlurSide) {
+            blurPx.coerceIn(0f, min(rect.width(), rect.height()) * 0.30f)
+        } else 0f
+
+        if (safeBlur <= 0.5f) {
+            // Crisp shape only (no blur requested or no sides enabled)
+            val path = buildShapePath(shape, rect, cornerRadiusPx)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+            c.drawPath(path, paint)
+            return mask
+        }
+
+        if (allBlurSides) {
+            val insetRect = RectF(
                 rect.left + safeBlur * 0.95f,
                 rect.top + safeBlur * 0.95f,
                 rect.right - safeBlur * 0.95f,
                 rect.bottom - safeBlur * 0.95f
             )
-        } else {
-            rect
-        }
-        val path = buildShapePath(shape, insetRect, cornerRadiusPx)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            style = Paint.Style.FILL
-            if (safeBlur > 0.5f) {
+            val path = buildShapePath(shape, insetRect, cornerRadiusPx)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
                 maskFilter = BlurMaskFilter(safeBlur, BlurMaskFilter.Blur.NORMAL)
             }
+            c.drawPath(path, paint)
+            return mask
         }
-        c.drawPath(path, paint)
+
+        // Directional soft edge blur:
+        // 1. Draw the crisp shape mask first.
+        val basePath = buildShapePath(shape, rect, cornerRadiusPx)
+        val solidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        c.drawPath(basePath, solidPaint)
+
+        // 2. Apply silky-smooth 4-stop DST_IN linear alpha falloffs ONLY on selected sides.
+        val dstInPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+        }
+        val blurDepth = (safeBlur * 2.1f).coerceIn(1f, min(rect.width(), rect.height()) * 0.65f)
+        val softInColors = intArrayOf(
+            Color.TRANSPARENT,
+            Color.argb(38, 0, 0, 0),
+            Color.argb(148, 0, 0, 0),
+            Color.BLACK
+        )
+        val softInPos = floatArrayOf(0f, 0.25f, 0.62f, 1f)
+        val softOutColors = intArrayOf(
+            Color.BLACK,
+            Color.argb(148, 0, 0, 0),
+            Color.argb(38, 0, 0, 0),
+            Color.TRANSPARENT
+        )
+        val softOutPos = floatArrayOf(0f, 0.38f, 0.75f, 1f)
+
+        if (blurLeft) {
+            dstInPaint.shader = android.graphics.LinearGradient(
+                rect.left, 0f, rect.left + blurDepth, 0f,
+                softInColors, softInPos, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), dstInPaint)
+        }
+        if (blurRight) {
+            dstInPaint.shader = android.graphics.LinearGradient(
+                rect.right - blurDepth, 0f, rect.right, 0f,
+                softOutColors, softOutPos, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), dstInPaint)
+        }
+        if (blurTop) {
+            dstInPaint.shader = android.graphics.LinearGradient(
+                0f, rect.top, 0f, rect.top + blurDepth,
+                softInColors, softInPos, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), dstInPaint)
+        }
+        if (blurBottom) {
+            dstInPaint.shader = android.graphics.LinearGradient(
+                0f, rect.bottom - blurDepth, 0f, rect.bottom,
+                softOutColors, softOutPos, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), dstInPaint)
+        }
         return mask
     }
 }

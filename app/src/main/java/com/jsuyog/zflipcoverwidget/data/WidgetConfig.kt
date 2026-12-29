@@ -186,6 +186,10 @@ data class WidgetConfig(
     val bgGrayscale: Boolean = false,
     val bgCropShape: ImageCropShape = ImageCropShape.SQUARE,
     val bgShapeBlurDp: Float = 0f,
+    val bgBlurLeft: Boolean = true,
+    val bgBlurRight: Boolean = true,
+    val bgBlurTop: Boolean = true,
+    val bgBlurBottom: Boolean = true,
 
     // Solid/tinted Widget Background (Samsung-style behind the image/clock)
     val widgetBgEnabled: Boolean = false,
@@ -203,6 +207,7 @@ data class WidgetConfig(
 
     // Floating shortcuts (independently movable anywhere on widget!)
     val button1Enabled: Boolean = true,
+    val button1Action: GestureAction = GestureAction.OPEN_APP,
     val button1Package: String = "",
     val button1Label: String = "Camera",
     val button1Icon: ShortcutIconType = ShortcutIconType.CAMERA,
@@ -213,6 +218,7 @@ data class WidgetConfig(
     val button1OffsetY: Float = 0.72f,
 
     val button2Enabled: Boolean = true,
+    val button2Action: GestureAction = GestureAction.OPEN_APP,
     val button2Package: String = "",
     val button2Label: String = "Music",
     val button2Icon: ShortcutIconType = ShortcutIconType.MUSIC,

@@ -252,23 +252,33 @@ fun BackgroundStudioScreen(
                         }
                         Spacer(Modifier.height(4.dp))
                         LabeledSlider(
-                            label = "Edge Blur",
+                            label = "Soft Edge Blur",
                             valueText = "${config.bgShapeBlurDp.roundToInt()}dp",
                             value = config.bgShapeBlurDp,
-                            valueRange = 0f..36f
+                            valueRange = 0f..48f
                         ) { v ->
                             onUpdate { it.copy(bgShapeBlurDp = v) }
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Blur Sides", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            EdgeSideChip("Left", config.bgBlurLeft, Modifier.weight(1f)) { onUpdate { it.copy(bgBlurLeft = !it.bgBlurLeft) } }
+                            EdgeSideChip("Right", config.bgBlurRight, Modifier.weight(1f)) { onUpdate { it.copy(bgBlurRight = !it.bgBlurRight) } }
+                            EdgeSideChip("Top", config.bgBlurTop, Modifier.weight(1f)) { onUpdate { it.copy(bgBlurTop = !it.bgBlurTop) } }
+                            EdgeSideChip("Bottom", config.bgBlurBottom, Modifier.weight(1f)) { onUpdate { it.copy(bgBlurBottom = !it.bgBlurBottom) } }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         LabeledSlider(
                             label = "Edge Merge / Feather",
                             valueText = "${(config.bgEdgeFadeStrength * 100).roundToInt()}%",
                             value = config.bgEdgeFadeStrength,
-                            valueRange = 0f..0.48f
+                            valueRange = 0f..1f
                         ) { v ->
                             onUpdate { it.copy(bgEdgeFadeStrength = v) }
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Feather Sides", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Merge Sides", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             EdgeSideChip("Left", config.bgFadeLeft, Modifier.weight(1f)) { onUpdate { it.copy(bgFadeLeft = !it.bgFadeLeft) } }
@@ -339,6 +349,17 @@ fun BackgroundStudioScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                         Text("Border", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        val blurActiveOnImage = !config.widgetBgEnabled &&
+                            ((config.bgShapeBlurDp > 0.5f && (config.bgBlurLeft || config.bgBlurRight || config.bgBlurTop || config.bgBlurBottom)) ||
+                                (config.bgEdgeFadeStrength > 0.01f && (config.bgFadeLeft || config.bgFadeRight || config.bgFadeTop || config.bgFadeBottom)))
+                        if (blurActiveOnImage) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Image border is automatically hidden while Soft Edge Blur or Edge Merge is active.",
+                                color = TextSecondary.copy(alpha = 0.8f),
+                                fontSize = 11.sp
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LabeledSlider("Width", "${config.bgBorderWidthDp.roundToInt()}dp", config.bgBorderWidthDp, 0f..16f, Modifier.weight(1f)) { v ->
